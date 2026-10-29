@@ -1,0 +1,45 @@
+"""Frases escritas A MANO, independientes de la gramática y del vocabulario del AFD (conjunto de prueba honesto).
+
+Se evalúa el AFD solo, y el AFD + árbitro con un LLM simulado. Los fallos del AFD en este conjunto son
+precisamente el espacio donde el LLM local aporta valor (paráfrasis fuera del vocabulario).
+"""
+HOLDOUT: list[tuple[str, str]] = [
+    ("ocupo un lugarcito para el sábado", "AGENDAR"),
+    ("me puedes anotar con Luis el jueves", "AGENDAR"),
+    ("quisiera apartar un horario para mañana", "AGENDAR"),
+    ("¿me hacen un espacio el lunes?", "AGENDAR"),
+    ("quiero ir a que me corten el pelo", "AGENDAR"),
+    ("necesito pasar a arreglarme la barba", "AGENDAR"),
+    ("ya no voy a poder asistir el viernes", "CANCELAR"),
+    ("mejor quítame de la agenda", "CANCELAR"),
+    ("se me complicó, ya no podré ir", "CANCELAR"),
+    ("anula lo que tenía para mañana", "CANCELAR"),
+    ("no puedo el martes, ¿lo pasamos al jueves?", "REPROGRAMAR"),
+    ("¿puedo venir más tarde de lo acordado?", "REPROGRAMAR"),
+    ("necesito recorrer mi hora", "REPROGRAMAR"),
+    ("mueve mi turno al viernes", "REPROGRAMAR"),
+    ("cámbiame la cita para la próxima semana", "REPROGRAMAR"),
+    ("¿a qué hora me toca?", "CONSULTAR_CITAS"),
+    ("¿cuándo me toca?", "CONSULTAR_CITAS"),
+    ("recuérdame cuándo es mi cita", "CONSULTAR_CITAS"),
+    ("¿tienen algo libre el viernes?", "CONSULTAR_DISP"),
+    ("¿a qué horas atienden mañana?", "CONSULTAR_DISP"),
+    ("¿hay campo el sábado en la tarde?", "CONSULTAR_DISP"),
+    ("necesito acordarme de pagar la luz", "TAREA"),
+    ("no se me olvide comprar tinte", "TAREA"),
+    ("añade a mis pendientes llamar al banco", "TAREA"),
+    ("avísenme si alguien cancela", "LISTA_ESPERA"),
+    ("quedo en espera por si se desocupa algo", "LISTA_ESPERA"),
+    ("buen día", "SALUDO"),
+    ("qué onda", "SALUDO"),
+    ("¿en qué me puedes echar la mano?", "AYUDA"),
+    ("¿qué sabes hacer?", "AYUDA"),
+    ("sí, así está bien", "AFIRMAR"),
+    ("sale, adelante", "AFIRMAR"),
+    ("órale", "AFIRMAR"),
+    ("no, mejor otro día", "NEGAR"),
+    ("nah", "NEGAR"),
+    ("¿cuánto cobran por el corte?", "INFO_SERVICIOS"),   # reetiquetadas: desde v0.2 son del dominio
+    ("¿dónde están?", "INFO_NEGOCIO"),
+    ("¿aceptan tarjeta?", "INFO_NEGOCIO"),
+]

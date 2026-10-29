@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Jarvis</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #02040a; color: #e6eeff; overflow: hidden;
+    font: 14px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; -webkit-app-region: drag; }
+  body { display: grid; place-items: center;
+    background: radial-gradient(ellipse at 50% 45%, #0a1230 0%, #040817 45%, #02040a 80%); }
+  .ring { width: 140px; height: 140px; border-radius: 50%; margin: 0 auto 26px; position: relative; }
+  .ring i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(79,125,255,.55);
+    box-shadow: 0 0 18px rgba(79,125,255,.45), inset 0 0 18px rgba(79,125,255,.25); animation: spin 3s linear infinite; }
+  .ring i:nth-child(2) { transform: rotateX(70deg); border-color: rgba(34,211,238,.5); animation-duration: 4.2s; }
+  .ring i:nth-child(3) { transform: rotateY(70deg); border-color: rgba(139,92,246,.5); animation-duration: 5.1s; }
+  @keyframes spin { to { rotate: 360deg; } }
+  h1 { text-align: center; font-weight: 600; letter-spacing: .3em; margin: 0; font-size: 18px; }
+  p { text-align: center; color: #7d8db3; margin: 8px 0 0; min-height: 1.4em; }
+  p.err { color: #f97066; max-width: 520px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <div>
+    <div class="ring"><i></i><i></i><i></i></div>
+    <h1>JARVIS</h1>
+    <p id="msg">Iniciando…</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,66 @@
+{
+  "negocio": {
+    "nombre": "Consultorio Dental Demo",
+    "slot_min": 30,
+    "anticipacion_min": 120,
+    "max_dias": 90,
+    "datos_cliente": [
+      "nombre",
+      "telefono"
+    ],
+    "urgentes": [
+      "me duele",
+      "dolor",
+      "emergencia dental"
+    ],
+    "info": {
+      "direccion": "Calle Hidalgo 45, consultorio 3 (dato de ejemplo)",
+      "pagos": "efectivo y tarjeta"
+    }
+  },
+  "servicios": [
+    {
+      "nombre": "Limpieza dental",
+      "duracion_min": 60,
+      "alias": [
+        "limpieza",
+        "profilaxis"
+      ]
+    },
+    {
+      "nombre": "Revisión",
+      "duracion_min": 30,
+      "alias": [
+        "revision",
+        "chequeo",
+        "consulta"
+      ]
+    }
+  ],
+  "recursos": [
+    {
+      "nombre": "Dra. Pérez",
+      "horario": [
+        {
+          "dias": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "tramos": [
+            [
+              "09:00",
+              "13:00"
+            ],
+            [
+              "16:00",
+              "19:00"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

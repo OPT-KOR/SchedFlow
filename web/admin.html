@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchedFlow · Administración</title>
+<style>
+  :root { --bg:#f5f7fa; --card:#fff; --ink:#1c2733; --muted:#6b7a8c; --brand:#0f766e; --line:#dbe3ea; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10161c; --card:#18212a; --ink:#e6edf3; --muted:#8b9aab; --line:#2b3947; } }
+  body { margin:0; font:15px/1.45 system-ui,sans-serif; background:var(--bg); color:var(--ink); padding:16px; }
+  .wrap { max-width:1100px; margin:0 auto; }
+  nav { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0; }
+  button, input { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  button { cursor:pointer; } button.on { background:var(--brand); color:#fff; border-color:var(--brand); }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); font-size:.85rem; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; word-break:break-word; }
+  th { color:var(--muted); font-weight:600; } .scroll { overflow-x:auto; }
+  .ok { color:#15803d; } .bad { color:#b42318; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Administración</h1>
+  <p><input id="key" type="password" placeholder="X-Admin-Key" size="28"> <button id="go">Entrar</button> <span id="msg" class="bad"></span></p>
+  <nav id="tabs"></nav>
+  <div class="scroll"><table id="tbl"></table></div>
+  <p id="actions"></p>
+  <h2>Rayos X de los autómatas</h2>
+  <p><input id="txt" size="60" value="agenda una cita el viernes por la tarde"> <button id="an">Analizar</button></p>
+  <pre id="out" style="white-space:pre-wrap;background:var(--card);border:1px solid var(--line);padding:10px;border-radius:8px"></pre>
+</div>
+<script>
+const TABS = { Citas:'/api/admin/citas', Auditoría:'/api/admin/auditoria', Transiciones:'/api/admin/bitacora', Correos:'/api/admin/outbox', Tareas:'/api/admin/tareas' };
+let key = '', cur = 'Citas';
+const H = () => ({ 'X-Admin-Key': key });
+function render(rows) {
+  const t = document.getElementById('tbl'); t.innerHTML = '';
+  if (!rows.length) { t.innerHTML = '<tr><td>Sin datos</td></tr>'; return; }
+  const cols = Object.keys(rows[0]);
+  t.insertAdjacentHTML('beforeend', '<tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr>');
+  rows.forEach(r => { const tr = document.createElement('tr'); cols.forEach(c => { const td = document.createElement('td'); td.textContent = r[c] ?? ''; tr.appendChild(td); }); t.appendChild(tr); });
+}
+async function load(name) {
+  cur = name; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.textContent === name));
+  const r = await fetch(TABS[name], { headers: H() });
+  if (!r.ok) { document.getElementById('msg').textContent = r.status + ' ' + ((await r.json()).detail || ''); return; }
+  document.getElementById('msg').textContent = ''; render(await r.json());
+}
+async function post(path, body) { const r = await fetch(path, { method:'POST', headers:{ ...H(), 'Content-Type':'application/json' }, body: body ? JSON.stringify(body) : undefined }); alert(JSON.stringify(await r.json()).slice(0, 400)); load(cur); }
+document.getElementById('go').onclick = () => { key = document.getElementById('key').value; const tabs = document.getElementById('tabs'); tabs.innerHTML = '';
+  Object.keys(TABS).forEach(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => load(n); tabs.appendChild(b); }); load('Citas');
+  document.getElementById('actions').innerHTML = '<button onclick="post(\'/api/admin/sync\')">Sincronizar pendientes</button> <button onclick="post(\'/api/admin/recordatorios\')">Enviar recordatorios</button>'; };
+document.getElementById('an').onclick = async () => { const r = await fetch('/api/analizar?texto=' + encodeURIComponent(document.getElementById('txt').value)); document.getElementById('out').textContent = JSON.stringify(await r.json(), null, 2); };
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[project]
+name = "schedflow"
+version = "0.1.0"
+description = "Agente de agendamiento con validación formal por autómatas (LLM propone, autómata dispone)"
+requires-python = ">=3.10"
+dependencies = ["fastapi>=0.110", "uvicorn>=0.29", "pydantic>=2.6", "mcp>=1.12"]
+
+[project.scripts]
+schedflow = "schedflow.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["schedflow*"]
+
+[tool.setuptools.package-data]
+schedflow = ["db/schema.sql"]

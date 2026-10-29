@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchedFlow</title>
+<style>
+  :root { --bg:#f5f7fa; --card:#fff; --ink:#1c2733; --muted:#6b7a8c; --brand:#0f766e; --user:#0f766e; --bot:#e8eef4; --line:#dbe3ea; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10161c; --card:#18212a; --ink:#e6edf3; --muted:#8b9aab; --bot:#223040; --line:#2b3947; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui,sans-serif; background:var(--bg); color:var(--ink); display:flex; justify-content:center; }
+  main { width:100%; max-width:720px; height:100dvh; display:flex; flex-direction:column; padding:0 16px; }
+  header { padding:14px 0 8px; display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  h1 { font-size:1.15rem; margin:0; } header small { color:var(--muted); }
+  #log { flex:1; overflow-y:auto; padding:8px 0; display:flex; flex-direction:column; gap:8px; }
+  .m { max-width:85%; padding:9px 13px; border-radius:14px; white-space:pre-wrap; word-wrap:break-word; }
+  .u { align-self:flex-end; background:var(--user); color:#fff; border-bottom-right-radius:4px; }
+  .b { align-self:flex-start; background:var(--bot); border-bottom-left-radius:4px; }
+  .state { align-self:center; font-size:.75rem; color:var(--muted); }
+  form { display:flex; gap:8px; padding:10px 0 16px; }
+  input { flex:1; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font:inherit; }
+  button { padding:0 16px; border:0; border-radius:12px; background:var(--brand); color:#fff; font:inherit; cursor:pointer; min-height:44px; }
+  button.ghost { background:var(--card); color:var(--ink); border:1px solid var(--line); }
+  button.rec { background:#b42318; color:#fff; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; padding-bottom:6px; }
+  .chips button { min-height:34px; font-size:.85rem; padding:0 12px; }
+  label.sw { font-size:.8rem; color:var(--muted); display:flex; align-items:center; gap:6px; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="titulo">SchedFlow</h1><small id="estado">…</small></header>
+  <div id="log" aria-live="polite"></div>
+  <div class="chips" id="chips"></div>
+  <form id="f">
+    <button type="button" id="mic" class="ghost" title="Hablar" aria-label="Hablar">🎤</button>
+    <input id="t" autocomplete="off" placeholder="Escribe o habla… (ej. agenda una cita mañana a las 5)" maxlength="500" aria-label="Mensaje">
+    <button>Enviar</button>
+  </form>
+  <label class="sw"><input type="checkbox" id="speak"> Leer respuestas en voz alta</label>
+</main>
+<script>
+const log = document.getElementById('log'), t = document.getElementById('t');
+let sid; try { sid = localStorage.getItem('sf_sid'); } catch (e) {}
+if (!sid) { sid = 'web-' + Math.random().toString(36).slice(2, 12); try { localStorage.setItem('sf_sid', sid); } catch (e) {} }
+
+function add(text, cls) { const d = document.createElement('div'); d.className = 'm ' + cls; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; }
+function state(s) { const d = document.createElement('div'); d.className = 'state'; d.textContent = s; log.appendChild(d); }
+function chips(list) { const c = document.getElementById('chips'); c.innerHTML = ''; list.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.textContent = x; b.onclick = () => send(x); c.appendChild(b); }); }
+function speak(text) { if (!document.getElementById('speak').checked || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(text.replace(/[✅•]/g, '')); u.lang = 'es-MX'; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+
+async function send(msg) {
+  msg = (msg || '').trim(); if (!msg) return;
+  add(msg, 'u'); t.value = ''; chips([]);
+  try {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sid, message: msg }) });
+    if (!r.ok) { add('Error ' + r.status + ': ' + ((await r.json()).detail || ''), 'b'); return; }
+    const j = await r.json();
+    add(j.texto, 'b'); speak(j.texto);
+    document.getElementById('estado').textContent = j.flujo ? j.flujo + ' · ' + j.estado : 'listo';
+    if (j.estado === 'CONFIRMACION') chips(['sí', 'no']);
+    else if (!j.flujo) chips(['Agendar una cita', 'Ver mis citas', 'Cancelar una cita']);
+  } catch (e) { add('No pude conectar con el servidor.', 'b'); }
+}
+document.getElementById('f').onsubmit = e => { e.preventDefault(); send(t.value); };
+
+// Voz en el navegador (Web Speech API; en Chrome/Edge). Para voz 100% local usa `python -m schedflow.cli voz`.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = document.getElementById('mic');
+if (!SR) { mic.disabled = true; mic.title = 'Tu navegador no soporta reconocimiento de voz'; }
+else { const rec = new SR(); rec.lang = 'es-MX'; rec.interimResults = false;
+  rec.onresult = e => send(e.results[0][0].transcript); rec.onend = () => mic.classList.remove('rec'); rec.onerror = () => mic.classList.remove('rec');
+  mic.onclick = () => { mic.classList.add('rec'); rec.start(); }; }
+
+fetch('/api/health').then(r => r.json()).then(j => { document.getElementById('titulo').textContent = j.negocio; document.getElementById('estado').textContent = 'listo'; });
+add('¡Hola! Cuéntame qué necesitas: agendar, reprogramar, cancelar o ver horarios.', 'b'); chips(['Agendar una cita', 'Ver horarios', 'Ver mis citas']);
+</script>
+</body>
+</html>

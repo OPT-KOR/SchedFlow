@@ -1,0 +1,5 @@
+# Sólo si NO usas Ollama y quieres cargar Qwen con transformers (para 4 GB de VRAM: HF_4BIT=1)
+torch
+transformers>=4.45
+accelerate
+bitsandbytes; platform_system != "Darwin"

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "schedflow": {
+      "command": "C:\\UNI\\Fundamentos de ingeneria de Software\\PR_INTEGRADOR\\schedflow\\schedflow\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "schedflow.mcp_server"],
+      "cwd": "C:\\UNI\\Fundamentos de ingeneria de Software\\PR_INTEGRADOR\\schedflow\\schedflow",
+      "env": {
+        "PYTHONIOENCODING": "utf-8",
+        "SCHEDFLOW_DB": "C:\\UNI\\Fundamentos de ingeneria de Software\\PR_INTEGRADOR\\schedflow\\schedflow\\schedflow.db"
+      }
+    }
+  }
+}

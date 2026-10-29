@@ -1,0 +1,45 @@
+{
+  "name": "jarvis-schedflow",
+  "productName": "Jarvis",
+  "version": "1.0.0",
+  "description": "SchedFlow — asistente de citas por voz (100 % local)",
+  "author": "Equipo 1 BTS · ITESI",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "node write-root.js && electron-builder --win portable dir"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "mx.itesi.schedflow.jarvis",
+    "productName": "Jarvis",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "splash.html",
+      "icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "root.txt",
+        "to": "root.txt"
+      }
+    ],
+    "win": {
+      "icon": "icon.png",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "Jarvis-SchedFlow.exe"
+    }
+  },
+  "allowScripts": {
+    "electron@33.2.1": true
+  }
+}

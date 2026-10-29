@@ -1,0 +1,57 @@
+"""Conversación hablada: micrófono → Whisper → agente (autómatas) → TTS. El agente es el mismo que el del chat."""
+from __future__ import annotations
+
+from ..agent import Agent
+from ..automata.nfa_dfa import KeywordMatcher
+from .stt import normalize_spoken, normalize_spoken_email
+
+_EXIT = KeywordMatcher({"SALIR": ["salir", "adios", "terminar", "terminar conversacion", "hasta luego", "colgar"]})
+SPELL_TIP = " Si quieres, deletréalo: por ejemplo «ana, hache a zeta, arroba gmail punto com»."
+
+
+class VoiceSession:
+    def __init__(self, agent: Agent, stt, tts, recorder=None, sesion: str = "voz") -> None:
+        self.agent, self.stt, self.tts, self.recorder, self.sesion = agent, stt, tts, recorder, sesion
+        self.estado = "INICIO"   # lo que el agente pidió en el turno anterior (p. ej. PEDIR_CORREO)
+        self._last_email: str | None = None
+        self.last_accion: str | None = None   # «cambiar_voz»… la ejecuta la app de escritorio
+
+    def _asking_email(self, heard: str) -> bool:
+        if self.estado.endswith("CORREO"):
+            return True
+        # al reprogramar/cancelar se pide «correo o teléfono»: sólo es correo si se dictó una arroba
+        return self.estado.endswith("IDENTIFICADOR") and "roba" in heard.lower()
+
+    def turn_text(self, heard: str) -> tuple[str, bool]:
+        """Procesa lo escuchado. Devuelve (respuesta, ¿terminar?)."""
+        self.last_accion = None
+        if not heard.strip():
+            return "No te escuché bien, ¿puedes repetirlo?", False
+        if "SALIR" in _EXIT.scan(normalize_spoken(heard)) and len(heard.split()) <= 4:
+            return "Hasta luego.", True
+        email_mode = self._asking_email(heard)
+        heard = normalize_spoken_email(heard) if email_mode else normalize_spoken(heard)
+        self._last_email = heard if email_mode else None
+        r = self.agent.handle(self.sesion, heard)
+        self.last_accion = r.accion
+        before, self.estado = self.estado, r.estado or "INICIO"
+        text = r.text
+        if email_mode and self.estado == before:   # el correo no pasó la validación: sugerir deletrear
+            text += SPELL_TIP
+        return text, False
+
+    def run(self) -> None:  # pragma: no cover  (requiere audio)
+        self.tts.speak("Hola, soy tu asistente de citas. ¿En qué te ayudo?")
+        while True:
+            audio = self.recorder.record_utterance()
+            if audio is None:
+                continue
+            heard = self.stt.transcribe(audio)
+            print(f"🎤 {heard}")
+            reply, done = self.turn_text(heard)
+            if self._last_email:
+                print(f"   ✉️  entendí el correo como: {self._last_email}")
+            print(f"🤖 {reply}")
+            self.tts.speak(reply)
+            if done:
+                return

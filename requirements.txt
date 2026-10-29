@@ -1,0 +1,6 @@
+# Núcleo + API + MCP (lo mínimo para correr SchedFlow sin LLM, sin voz, con calendario local)
+fastapi>=0.110
+uvicorn>=0.29
+pydantic>=2.6
+mcp>=1.12          # funciona con SDK 1.x (FastMCP) y 2.x (MCPServer)
+tzdata             # Windows no trae la base de zonas horarias IANA (zoneinfo)

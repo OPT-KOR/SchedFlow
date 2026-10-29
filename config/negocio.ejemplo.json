@@ -1,0 +1,117 @@
+{
+  "negocio": {
+    "nombre": "Barbería Demo",
+    "zona_horaria": "America/Mexico_City",
+    "slot_min": 15,
+    "anticipacion_min": 60,
+    "max_dias": 60,
+    "datos_cliente": [
+      "nombre",
+      "correo"
+    ],
+    "urgentes": [
+      "me urge",
+      "hoy sin falta"
+    ],
+    "correo_negocio": "contacto@barberiademo.example",
+    "info": {
+      "direccion": "Av. Universidad 123, Irapuato, Gto. (dato de ejemplo)",
+      "telefono": "462 123 4567 (dato de ejemplo)",
+      "pagos": "efectivo, tarjeta de débito o crédito y transferencia",
+      "estacionamiento": "sí, hay estacionamiento gratuito frente al local"
+    }
+  },
+  "servicios": [
+    {
+      "nombre": "Corte",
+      "duracion_min": 30,
+      "precio": 150,
+      "alias": [
+        "corte de pelo",
+        "cortarme el pelo",
+        "corte de cabello",
+        "pelo"
+      ]
+    },
+    {
+      "nombre": "Barba",
+      "duracion_min": 20,
+      "precio": 100,
+      "alias": [
+        "arreglo de barba",
+        "afeitado"
+      ]
+    },
+    {
+      "nombre": "Corte y barba",
+      "duracion_min": 45,
+      "precio": 230,
+      "alias": [
+        "combo",
+        "corte con barba",
+        "paquete completo"
+      ]
+    }
+  ],
+  "recursos": [
+    {
+      "nombre": "Ana",
+      "horario": [
+        {
+          "dias": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "tramos": [
+            [
+              "09:00",
+              "14:00"
+            ],
+            [
+              "15:00",
+              "19:00"
+            ]
+          ]
+        },
+        {
+          "dias": [
+            5
+          ],
+          "tramos": [
+            [
+              "09:00",
+              "14:00"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "nombre": "Luis",
+      "horario": [
+        {
+          "dias": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "tramos": [
+            [
+              "10:00",
+              "14:00"
+            ],
+            [
+              "15:00",
+              "20:00"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

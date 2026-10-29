@@ -1,0 +1,79 @@
+import io
+import wave
+from pathlib import Path
+
+import numpy as np
+from fastapi.testclient import TestClient
+
+from schedflow.api import create_api
+from schedflow.voice.service import VoiceService, float_to_wav, is_echo, wav_to_float
+from test_voice_api_mcp_eval import mk
+
+
+class ScriptSTT:
+    """Devuelve las frases en orden, como si Whisper las hubiera oído."""
+    def __init__(self, *lines): self.lines = list(lines)
+    def transcribe(self, audio, extra_prompt=""): return self.lines.pop(0)
+
+
+def svc(*lines):
+    app = mk()
+    return app, VoiceService(app.agent, "Jarvis", ScriptSTT(*lines), Path("voices"))
+
+
+def test_idle_requires_name_then_conversation_does_not():
+    _, s = svc()
+    assert s.handle_heard("v1", "quiero un corte mañana a las 11", "despertar")["ignorado"]   # sin nombre: ruido
+    r = s.handle_heard("v1", "Carbis, quiero un corte mañana a las 11 de la mañana", "despertar")
+    assert r["activado"] and r["estado"] == "PEDIR_CORREO"
+    # flujo abierto: aunque el cliente diga «despertar», se responde sin nombre
+    r = s.handle_heard("v1", "Ramírez, hache a zeta i e ele, arroba gmail punto com", "despertar")
+    assert r["modo"] == "conversacion" and r["correo"] == "ramirezhaziel@gmail.com" and r["estado"] == "PEDIR_NOMBRE"
+
+
+def test_name_alone_acknowledges():
+    _, s = svc()
+    r = s.handle_heard("v2", "Jarvis.", "despertar")
+    assert r["activado"] and r["respuesta"] == "¿Sí? Dime."
+
+
+def test_interruption_needs_name_and_ignores_echo():
+    _, s = svc()
+    speaking = "Tengo libre el jueves 15 de octubre: 9 de la mañana, 10 y cuarto de la mañana."
+    r = s.handle_heard("v3", "tengo libre el jueves 15 de octubre", "interrupcion", speaking)
+    assert r["ignorado"] and r["motivo"] == "eco"
+    r = s.handle_heard("v3", "no, espera", "interrupcion", speaking)
+    assert r["ignorado"] and r["motivo"] == "sin_nombre"
+    r = s.handle_heard("v3", "Jarvis, mejor cancela mi cita", "interrupcion", speaking)
+    assert r["activado"] and not r["ignorado"] and r["respuesta"]
+
+
+def test_is_echo():
+    assert is_echo("a nombre de Ana López", "Voy a agendar Corte a nombre de Ana López. ¿Confirmas?")
+    assert not is_echo("cancela mi cita", "Voy a agendar Corte a nombre de Ana López.")
+
+
+def test_wav_roundtrip():
+    a = (np.sin(np.linspace(0, 100, 22050)) * 10000).astype(np.int16)
+    f = wav_to_float(float_to_wav(a, 22050))      # se re-muestrea a 16 kHz
+    assert abs(len(f) - 16000) <= 1 and f.dtype == np.float32
+
+
+def test_voice_api_endpoints():
+    app, s = svc("Jarvis, ¿qué servicios tienen?")
+    c = TestClient(create_api(app, voice=s))
+    assert c.get("/api/voz/config").json()["asistente"] == "Jarvis"
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000); w.writeframes(b"\0\0" * 1600)
+    r = c.post("/api/voz/escuchar?session_id=api-1&modo=despertar", content=buf.getvalue()).json()
+    assert r["activado"] and r["respuesta"]
+    assert c.post("/api/voz/escuchar?session_id=../x", content=buf.getvalue()).status_code == 422
+    assert c.post("/api/voz/descargar", json={"voz": "../../etc"}).status_code == 422
+
+
+def test_voice_api_disabled_without_service():
+    app = mk()
+    c = TestClient(create_api(app))
+    assert c.get("/api/voz/config").json() == {"disponible": False}
+    assert c.post("/api/voz/hablar", json={"texto": "hola"}).status_code == 503

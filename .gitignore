@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.env
+credentials.json
+token.json
+*.db
+*.db-*
+.pytest_cache/
+
+# configuraciones con IDs reales de calendario
+config/*.local.json
+
+# voces de Piper (descargar con: python -m piper.download_voices --download-dir voices es_MX-claude-high)
+voices/
+
+# bitácora de conversación (contiene lo que dice el usuario)
+logs/
+# modelo de visión (descargar: onnx-community/yolov10n → models/yolov10n)
+models/

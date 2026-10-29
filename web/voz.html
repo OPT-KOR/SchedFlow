@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis · SchedFlow</title>
+<style>
+  :root {
+    --bg: #02040a; --ink: #e6eeff; --muted: #7d8db3; --line: rgba(120,150,255,.16);
+    --panel: rgba(10,16,34,.82); --accent: #4f7dff; --accent2: #22d3ee; --danger: #f04438;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  body { background: radial-gradient(ellipse at 50% 45%, #0a1230 0%, #040817 45%, var(--bg) 80%); }
+  #orb { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+
+  header { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px;
+    padding: 14px 18px; z-index: 2; -webkit-app-region: drag; }
+  header h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+  header h1 span { color: var(--muted); font-weight: 400; letter-spacing: .04em; text-transform: none; margin-left: 6px; }
+  header .sp { flex: 1; }
+  body.electron header { padding-right: 150px; }   /* botones de ventana de Windows (titleBarOverlay) */
+  .icon { -webkit-app-region: no-drag; width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.03); color: var(--ink); display: grid; place-items: center; cursor: pointer;
+    font-size: 17px; transition: background .15s, border-color .15s; text-decoration: none; }
+  .icon:hover { background: rgba(120,150,255,.12); border-color: rgba(120,150,255,.35); }
+  .icon.off { color: var(--danger); border-color: rgba(240,68,56,.4); }
+
+  #hud { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); width: min(760px, calc(100% - 32px));
+    text-align: center; z-index: 2; pointer-events: none; }
+  #status { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+    transition: color .3s; }
+  #status.on { color: var(--accent2); }
+  .line { min-height: 1.45em; transition: opacity .4s; }
+  #you { color: var(--muted); font-size: 15px; }
+  #bot { font-size: 18px; margin-top: 6px; text-shadow: 0 0 18px rgba(79,125,255,.35); }
+  #hint { font-size: 12px; color: #4f5d80; margin-top: 8px; }
+  #shot { position: fixed; top: 70px; right: 16px; width: min(300px, 40vw); border-radius: 14px; z-index: 3;
+    border: 1px solid rgba(79,125,255,.45); box-shadow: 0 0 30px rgba(79,125,255,.25); opacity: 0; transition: opacity .4s;
+    pointer-events: none; }
+  #shot.on { opacity: 1; }
+
+  form { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(560px, calc(100% - 32px));
+    display: flex; gap: 8px; z-index: 2; }
+  form input { flex: 1; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(8,12,28,.7);
+    color: var(--ink); font: inherit; outline: none; backdrop-filter: blur(8px); }
+  form input:focus { border-color: rgba(79,125,255,.6); }
+
+  #start { position: fixed; inset: 0; display: none; place-items: center; z-index: 5; background: rgba(2,4,10,.6);
+    backdrop-filter: blur(4px); cursor: pointer; }
+  #start div { padding: 18px 28px; border-radius: 16px; border: 1px solid rgba(79,125,255,.5); font-size: 16px;
+    background: rgba(10,16,34,.9); }
+
+  aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100%); background: var(--panel);
+    backdrop-filter: blur(16px); border-left: 1px solid var(--line); z-index: 4; padding: 18px; overflow-y: auto;
+    transform: translateX(100%); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+  aside.open { transform: none; }
+  aside h2 { font-size: 14px; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 14px; display: flex;
+    justify-content: space-between; align-items: center; }
+  aside h3 { font-size: 12px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin: 22px 0 8px; }
+  aside label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  aside select, aside input[type=range] { width: 100%; }
+  aside select { padding: 9px 10px; border-radius: 10px; background: #0b1226; color: var(--ink); border: 1px solid var(--line); font: inherit; }
+  .btn { padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(79,125,255,.45); background: rgba(79,125,255,.14);
+    color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .cat { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0;
+    border-bottom: 1px solid var(--line); font-size: 13px; }
+  .cat small { color: var(--muted); display: block; }
+  .note { font-size: 12px; color: var(--muted); }
+  a { color: #8fb0ff; }
+  @media (prefers-reduced-motion: reduce) { aside { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="orb" aria-label="Asistente de voz. Haz clic para hablar sin decir su nombre."></canvas>
+
+<header>
+  <h1 id="title">Jarvis<span>SchedFlow</span></h1>
+  <div class="sp"></div>
+  <button class="icon" id="mute" title="Silenciar micrófono (M)" aria-label="Silenciar micrófono">🎙</button>
+  <a class="icon" href="/" title="Chat de texto" aria-label="Abrir chat de texto">💬</a>
+  <button class="icon" id="gear" title="Ajustes de voz" aria-label="Ajustes">⚙</button>
+</header>
+
+<img id="shot" alt="Lo que vio la cámara">
+<div id="hud" aria-live="polite">
+  <div id="status">Iniciando…</div>
+  <div class="line" id="you"></div>
+  <div class="line" id="bot"></div>
+  <div id="hint"></div>
+</div>
+
+<form id="f" autocomplete="off">
+  <input id="t" maxlength="500" placeholder="…o escríbele a Jarvis" aria-label="Mensaje">
+</form>
+
+<div id="start"><div>Toca para activar el micrófono</div></div>
+
+<aside id="panel" aria-label="Ajustes de voz">
+  <h2>Ajustes <button class="icon" id="close" aria-label="Cerrar">✕</button></h2>
+  <label for="voice">Voz</label>
+  <select id="voice"></select>
+  <label for="speed">Velocidad <span id="speedv"></span></label>
+  <input type="range" id="speed" min="0.6" max="1.8" step="0.05">
+  <div class="row"><button class="btn" id="try">▶ Probar voz</button></div>
+
+  <h3>Micrófono</h3>
+  <label for="sens">Sensibilidad <span id="sensv"></span></label>
+  <input type="range" id="sens" min="0.5" max="2" step="0.1">
+  <label for="sil">Silencio para terminar la frase <span id="silv"></span></label>
+  <input type="range" id="sil" min="0.5" max="2" step="0.1">
+  <p class="note">Di «<b class="aname">Jarvis</b>, …» para empezar. Mientras habla, di «<b class="aname">Jarvis</b>» para interrumpirlo.
+    Clic en el orbe (o barra espaciadora) para hablar sin decir el nombre. Esc lo calla.</p>
+
+  <h3>Más voces (Piper, 100 % local)</h3>
+  <p class="note">Escúchalas antes en <a href="https://rhasspy.github.io/piper-samples/" target="_blank" rel="noopener">rhasspy.github.io/piper-samples</a>.
+    Descargar requiere internet una sola vez.</p>
+  <div class="row"><button class="btn" id="loadcat">Ver voces en español</button></div>
+  <div id="cat"></div>
+</aside>
+
+<script>
+"use strict";
+if (/Electron/.test(navigator.userAgent)) document.body.classList.add("electron");
+// ======================================================================= estado y utilidades
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("jarvis." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("jarvis." + k, JSON.stringify(v)); } catch {} },
+};
+let SID; try { SID = sessionStorage.getItem("jarvis.sid"); } catch {}
+if (!SID) { SID = "app-" + Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem("jarvis.sid", SID); } catch {} }
+
+const S = {                     // estado de la interfaz
+  phase: "idle",                // idle | listening | thinking | speaking
+  muted: false, convUntil: 0, speakingText: "", source: null, busy: false,
+  name: "Jarvis", voice: store.get("voice", null), speed: store.get("speed", 1.0),
+  sens: store.get("sens", 1.0), silence: store.get("silence", 0.9),
+};
+function setPhase(p, label) {
+  S.phase = p;
+  const L = { idle: `Di «${S.name}» para empezar`, listening: "Escuchando…", thinking: "Pensando…", speaking: "Hablando…" };
+  $("status").textContent = S.muted ? "Micrófono silenciado" : (label || L[p]);
+  $("status").classList.toggle("on", p !== "idle");
+}
+function inConversation() { return Date.now() < S.convUntil; }
+function show(you, bot) {
+  if (you !== undefined) $("you").textContent = you ? "Tú: " + you : "";
+  if (bot !== undefined) $("bot").textContent = bot || "";
+}
+
+// ======================================================================= audio: contexto, micrófono, VAD
+let ctx, micAnalyser, outAnalyser, worklet;
+const VAD = { frameMs: 30, pre: [], buf: [], speaking: false, speech: 0, quiet: 0, noise: 0.004, level: 0 };
+
+async function initAudio() {
+  ctx = new AudioContext();
+  outAnalyser = ctx.createAnalyser(); outAnalyser.fftSize = 512; outAnalyser.smoothingTimeConstant = 0.6;
+  outAnalyser.connect(ctx.destination);
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+    echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  const src = ctx.createMediaStreamSource(stream);
+  micAnalyser = ctx.createAnalyser(); micAnalyser.fftSize = 512;
+  src.connect(micAnalyser);
+  const code = `class Tap extends AudioWorkletProcessor {
+    process(inputs) { const c = inputs[0][0]; if (c) this.port.postMessage(c.slice(0)); return true; } }
+    registerProcessor("tap", Tap);`;
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "application/javascript" })));
+  worklet = new AudioWorkletNode(ctx, "tap");
+  src.connect(worklet);
+  const frameLen = Math.round(ctx.sampleRate * VAD.frameMs / 1000);
+  let acc = new Float32Array(0);
+  worklet.port.onmessage = (e) => {
+    const next = new Float32Array(acc.length + e.data.length); next.set(acc); next.set(e.data, acc.length); acc = next;
+    while (acc.length >= frameLen) { onFrame(acc.slice(0, frameLen)); acc = acc.slice(frameLen); }
+  };
+}
+
+function onFrame(frame) {
+  let sum = 0; for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
+  const rms = Math.sqrt(sum / frame.length);
+  VAD.level = rms;
+  if (S.muted || S.phase === "thinking") { VAD.pre = []; resetSeg(); return; }
+  // umbral adaptativo: piso de ruido × factor; más alto mientras Jarvis habla (eco residual)
+  if (!VAD.speaking) VAD.noise = VAD.noise * 0.97 + rms * 0.03;
+  const thr = Math.max(0.008, VAD.noise * 3) * (S.phase === "speaking" ? 2.2 : 1) / S.sens;
+  const loud = rms > thr, fs = VAD.frameMs / 1000;
+  if (!VAD.speaking) {
+    VAD.pre.push(frame); if (VAD.pre.length > 10) VAD.pre.shift();          // 300 ms de pre-roll
+    if (loud) { VAD.speaking = true; VAD.buf = VAD.pre.slice(); VAD.pre = []; VAD.speech = fs; VAD.quiet = 0;
+      if (S.phase === "idle") setPhase("listening", inConversation() ? "Escuchando…" : "¿Me llamaste?"); }
+    return;
+  }
+  VAD.buf.push(frame);
+  if (loud) { VAD.speech += fs; VAD.quiet = 0; } else VAD.quiet += fs;
+  const total = VAD.buf.length * fs;
+  if ((VAD.quiet >= S.silence && VAD.speech >= 0.3) || total > 15) {
+    const chunks = VAD.buf; const enough = VAD.speech >= 0.3; resetSeg();
+    if (enough) sendUtterance(chunks); else if (S.phase === "listening") setPhase("idle");
+  } else if (VAD.quiet >= S.silence && VAD.speech < 0.3) { resetSeg(); if (S.phase === "listening") setPhase("idle"); }
+}
+function resetSeg() { VAD.speaking = false; VAD.buf = []; VAD.speech = 0; VAD.quiet = 0; }
+
+function toWav16k(chunks) {
+  const n = chunks.reduce((a, c) => a + c.length, 0), all = new Float32Array(n);
+  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const ratio = ctx.sampleRate / 16000, len = Math.floor(n / ratio), pcm = new Int16Array(len);
+  for (let i = 0; i < len; i++) {           // promedio por ventana: re-muestreo con filtro paso-bajas simple
+    const a = Math.floor(i * ratio), b = Math.min(n, Math.floor((i + 1) * ratio));
+    let s = 0; for (let j = a; j < b; j++) s += all[j];
+    const v = Math.max(-1, Math.min(1, s / Math.max(1, b - a))); pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  const buf = new ArrayBuffer(44 + pcm.length * 2), dv = new DataView(buf);
+  const w = (p, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 16000, true);
+  dv.setUint32(28, 32000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, "data");
+  dv.setUint32(40, pcm.length * 2, true); new Int16Array(buf, 44).set(pcm);
+  return buf;
+}
+
+// ======================================================================= conversación
+async function sendUtterance(chunks) {
+  if (S.busy) return;
+  const wasSpeaking = S.phase === "speaking";
+  const modo = wasSpeaking ? "interrupcion" : (inConversation() ? "conversacion" : "despertar");
+  S.busy = true;
+  if (!wasSpeaking) setPhase("thinking");
+  try {
+    const q = new URLSearchParams({ session_id: SID, modo, hablando: wasSpeaking ? S.speakingText.slice(0, 1800) : "" });
+    const r = await fetch("/api/voz/escuchar?" + q, { method: "POST", body: toWav16k(chunks),
+                                                      headers: { "Content-Type": "audio/wav" } });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    if (d.ignorado) {
+      $("hint").textContent = d.motivo === "sin_nombre" && d.oido ? `(oí «${d.oido}», pero no dijiste «${S.name}»)` : "";
+      if (!wasSpeaking) setPhase("idle");
+      return;
+    }
+    $("hint").textContent = d.correo ? `✉ correo entendido: ${d.correo}` : "";
+    if (wasSpeaking) stopSpeaking();
+    let say = applyAction(d.accion, d.respuesta);
+    if (d.accion === "ver") { show(d.oido, say); say = await look(); }
+    show(d.oido, say);
+    S.busy = false;
+    await speak(say, d.terminar ? 0 : 12000);
+  } catch (e) {
+    show(undefined, "No pude procesar el audio: " + e.message); setPhase("idle");
+  } finally { S.busy = false; }
+}
+
+async function sendText(text) {
+  stopSpeaking(); setPhase("thinking"); show(text, "");
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: SID, message: text }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    let say = applyAction(d.accion, d.texto);
+    if (d.accion === "ver") { show(undefined, say); say = await look(); }
+    show(undefined, say); await speak(say, 12000);
+  } catch (e) { show(undefined, "Error: " + e.message); setPhase("idle"); }
+}
+
+async function speak(text, convMs) {
+  if (!text) { setPhase("idle"); return; }
+  try {
+    const r = await fetch("/api/voz/hablar", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ texto: text, voz: S.voice, velocidad: S.speed }) });
+    if (!r.ok) throw new Error((await r.json()).detail);
+    const audio = await ctx.decodeAudioData(await r.arrayBuffer());
+    stopSpeaking();
+    const src = ctx.createBufferSource(); src.buffer = audio; src.connect(outAnalyser);
+    S.source = src; S.speakingText = text; setPhase("speaking");
+    await new Promise((res) => { src.onended = res; src.start(); });
+    if (S.source === src) { S.source = null; S.speakingText = ""; S.convUntil = Date.now() + convMs; setPhase("idle",
+      convMs ? "Te escucho…" : undefined); }
+  } catch (e) { $("hint").textContent = "Sin voz: " + e.message; S.convUntil = Date.now() + convMs; setPhase("idle"); }
+}
+function stopSpeaking() {
+  if (S.source) { const s = S.source; S.source = null; try { s.onended = null; s.stop(); } catch {} }
+  S.speakingText = ""; if (S.phase === "speaking") setPhase("idle");
+}
+function pushToTalk() {
+  if (S.phase === "speaking") stopSpeaking();
+  S.convUntil = Date.now() + 8000; setPhase("idle", "Te escucho…");
+}
+
+// ======================================================================= orbe
+const cv = $("orb"), g = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR; }
+addEventListener("resize", resize); resize();
+
+function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+const R0 = rnd(7), RIBBONS = Array.from({ length: 16 }, (_, i) => {
+  const th = R0() * Math.PI * 2, ph = Math.acos(2 * R0() - 1);
+  return { n: [Math.sin(ph) * Math.cos(th), Math.sin(ph) * Math.sin(th), Math.cos(ph)],
+           p1: R0() * 6.28, p2: R0() * 6.28, p3: R0() * 6.28, k: 2 + Math.floor(R0() * 3), hue: i / 15 };
+});
+function basis(n) {               // dos vectores ortonormales al plano del anillo
+  const a = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  let u = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]];
+  const l = Math.hypot(...u); u = u.map((x) => x / l);
+  const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+  return [u, v];
+}
+RIBBONS.forEach((r) => { [r.u, r.v] = basis(r.n); });
+
+const PAL = {                     // [tono inicial, tono final, saturación, luz]
+  idle: [218, 250, 90, 58], listening: [188, 215, 95, 60], thinking: [255, 290, 85, 64], speaking: [205, 275, 95, 62],
+};
+const cur = { h0: 218, h1: 250, s: 90, l: 58, level: 0, bass: 0, treb: 0, spin: 0, energy: 0.2 };
+const tbuf = new Float32Array(512), fbuf = new Uint8Array(256);
+let t0 = performance.now(), last = t0, slowFrames = 0, glow = true;
+
+function audioLevels() {
+  let lvl = 0, bass = 0, treb = 0;
+  if (S.phase === "speaking" && outAnalyser) {
+    outAnalyser.getFloatTimeDomainData(tbuf);
+    let s = 0; for (let i = 0; i < tbuf.length; i++) s += tbuf[i] * tbuf[i];
+    lvl = Math.min(1, Math.sqrt(s / tbuf.length) * 6);
+    outAnalyser.getByteFrequencyData(fbuf);
+    for (let i = 2; i < 24; i++) bass += fbuf[i]; for (let i = 24; i < 110; i++) treb += fbuf[i];
+    bass = bass / (22 * 255); treb = treb / (86 * 255);
+  } else if ((S.phase === "listening" || VAD.speaking) && !S.muted) {
+    lvl = Math.min(1, VAD.level * 18); bass = lvl * 0.6; treb = lvl * 0.4;
+  }
+  return [lvl, bass, treb];
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (dt > 0.034) { if (++slowFrames > 40) glow = false; } else slowFrames = Math.max(0, slowFrames - 1);
+  const t = (now - t0) / 1000, p = PAL[S.muted ? "idle" : S.phase] || PAL.idle;
+  const [lvl, bass, treb] = audioLevels();
+  const ease = (a, b, k) => a + (b - a) * Math.min(1, k * dt);
+  cur.h0 = ease(cur.h0, p[0], 3); cur.h1 = ease(cur.h1, p[1], 3); cur.s = ease(cur.s, p[2], 3); cur.l = ease(cur.l, p[3], 3);
+  cur.level = ease(cur.level, lvl, lvl > cur.level ? 18 : 5);
+  cur.bass = ease(cur.bass, bass, 10); cur.treb = ease(cur.treb, treb, 10);
+  const targetEnergy = { idle: 0.25, listening: 0.55, thinking: 0.8, speaking: 0.6 }[S.phase] * (S.muted ? 0.4 : 1);
+  cur.energy = ease(cur.energy, targetEnergy, 2);
+  cur.spin += dt * (0.12 + cur.energy * 0.35 + (S.phase === "thinking" ? 0.9 : 0));
+
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = "source-over";
+  g.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.42, R = Math.min(W, H) * 0.23 * (1 + cur.level * 0.07 + Math.sin(t * 1.2) * 0.01 * (1 - cur.level));
+
+  // halo
+  const halo = g.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.9);
+  halo.addColorStop(0, `hsla(${cur.h0},${cur.s}%,${cur.l}%,${0.10 + cur.level * 0.18})`);
+  halo.addColorStop(0.5, `hsla(${cur.h1},${cur.s}%,${cur.l - 20}%,${0.05 + cur.level * 0.08})`);
+  halo.addColorStop(1, "hsla(230,80%,10%,0)");
+  g.fillStyle = halo; g.fillRect(0, 0, W, H);
+
+  g.globalCompositeOperation = "lighter";
+  const ca = Math.cos(cur.spin), sa = Math.sin(cur.spin), cb = Math.cos(cur.spin * 0.6 + 0.5), sb = Math.sin(cur.spin * 0.6 + 0.5);
+  const amp = 0.03 + cur.energy * 0.025 + cur.level * 0.12, F = 3.2, STR = 7, N = 150;
+  g.lineWidth = Math.max(0.8, DPR * 0.9);
+  for (const rb of RIBBONS) {
+    const hue = cur.h0 + (cur.h1 - cur.h0) * rb.hue;
+    // anillo visto de canto = línea recta brillante: se atenúa según cuánto mira su normal hacia la cámara
+    let nx = rb.n[0], ny = rb.n[1], nz = rb.n[2];
+    [nx, nz] = [nx * ca - nz * sa, nx * sa + nz * ca]; [ny, nz] = [ny * cb - nz * sb, ny * sb + nz * cb];
+    const facing = 0.3 + 0.7 * Math.min(1, Math.abs(nz) * 1.6);
+    for (let s = 0; s < STR; s++) {
+      const off = (s - STR / 2) * (0.05 + cur.level * 0.02), rad = 1 + (s - STR / 2) * (0.005 + cur.level * 0.004);
+      g.beginPath();
+      let depthSum = 0;
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const d = Math.sin(rb.k * a + t * 1.1 + rb.p1 + off) * (0.55 + cur.bass)
+                + Math.sin((rb.k + 3) * a - t * 1.7 + rb.p2 + off * 2) * (0.3 + cur.treb * 1.4)
+                + Math.sin(2 * a + t * 0.5 + rb.p3) * 0.25;
+        const r = rad * (1 + amp * d);
+        let x = (Math.cos(a) * rb.u[0] + Math.sin(a) * rb.v[0]) * r;
+        let y = (Math.cos(a) * rb.u[1] + Math.sin(a) * rb.v[1]) * r;
+        let z = (Math.cos(a) * rb.u[2] + Math.sin(a) * rb.v[2]) * r;
+        [x, z] = [x * ca - z * sa, x * sa + z * ca];                 // giro en Y
+        [y, z] = [y * cb - z * sb, y * sb + z * cb];                 // giro en X
+        const k = F / (F - z); depthSum += z;
+        const px = cx + x * R * k, py = cy + y * R * k;
+        i ? g.lineTo(px, py) : g.moveTo(px, py);
+      }
+      const depth = depthSum / (N + 1);                              // anillos del frente más brillantes
+      const alpha = (0.15 + cur.energy * 0.07 + cur.level * 0.2) * facing * (0.55 + 0.45 * (depth + 1) / 2) * (1 - Math.abs(s - STR / 2) / STR);
+      g.strokeStyle = `hsla(${hue},${cur.s}%,${cur.l + s * 3}%,${alpha})`;
+      g.stroke();
+    }
+  }
+  if (glow) {                                                         // resplandor: la misma imagen, borrosa
+    g.globalAlpha = 0.55 + cur.level * 0.3; g.filter = `blur(${Math.round(7 * DPR)}px)`;
+    g.drawImage(cv, 0, 0); g.filter = "none"; g.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ======================================================================= ajustes y voces
+async function loadConfig() {
+  const c = await (await fetch("/api/voz/config")).json();
+  if (!c.disponible) { setPhase("idle", "Voz local no instalada (requirements-voice.txt)"); return false; }
+  S.name = c.asistente; document.title = `${S.name} · SchedFlow`;
+  $("title").firstChild.textContent = S.name;
+  document.querySelectorAll(".aname").forEach((e) => (e.textContent = S.name));
+  $("t").placeholder = `…o escríbele a ${S.name}`;
+  if (!S.voice || !c.voces.includes(S.voice)) S.voice = c.voz || c.voces[0] || null;
+  fillVoices(c.voces);
+  return true;
+}
+// «Jarvis, cambia de voz» / «la voz anterior»: el agente sólo decide; aquí se cambia de verdad
+function applyAction(accion, text) {
+  if (accion === "mas_rapido" || accion === "mas_lento" || accion === "velocidad_normal") {
+    const v = accion === "velocidad_normal" ? 1 : S.speed + (accion === "mas_rapido" ? 0.15 : -0.15);
+    S.speed = Math.round(Math.max(0.6, Math.min(1.8, v)) * 100) / 100; store.set("speed", S.speed);
+    $("speed").value = S.speed; $("speedv").textContent = S.speed.toFixed(2) + "×";
+    $("hint").textContent = "Velocidad: " + S.speed.toFixed(2) + "×";
+    return text;
+  }
+  if (accion && accion.startsWith("voz:")) {
+    const want = accion.slice(4).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const list = S.voices || [];
+    const hit = list.find((v) => v.toLowerCase().includes(want));
+    const names = list.map((v) => v.split("-")[1] || v).join(", ");
+    if (!hit) return `No tengo una voz llamada «${accion.slice(4)}». Tengo: ${names}. En Ajustes (⚙) puedes descargar más.`;
+    S.prevVoice = S.voice; S.voice = hit; store.set("voice", hit); fillVoices(list);
+    $("hint").textContent = "Voz: " + hit;
+    return text;
+  }
+  if (accion !== "cambiar_voz" && accion !== "voz_anterior") return text;
+  const list = S.voices || [];
+  if (list.length < 2) return "Sólo tengo una voz instalada. En Ajustes (⚙) puedes descargar más voces en español.";
+  const cur = S.voice;
+  let next = accion === "voz_anterior" && S.prevVoice && list.includes(S.prevVoice) ? S.prevVoice
+           : list[(list.indexOf(cur) + 1) % list.length];
+  S.prevVoice = cur; S.voice = next; store.set("voice", next); fillVoices(list);
+  $("hint").textContent = "Voz: " + next;
+  return text;
+}
+// «Jarvis, ¿qué ves?»: un cuadro de la cámara → 640×640 con bordes grises → YOLO local (/api/vision)
+async function look() {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } } });
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.srcObject = stream; await v.play();
+    await new Promise((r) => setTimeout(r, 600));          // la cámara tarda en ajustar luz y enfoque
+    const c = document.createElement("canvas"); c.width = c.height = 640;
+    const g = c.getContext("2d");
+    g.fillStyle = "rgb(114,114,114)"; g.fillRect(0, 0, 640, 640);
+    const k = 640 / Math.max(v.videoWidth, v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
+    g.drawImage(v, (640 - w) / 2, (640 - h) / 2, w, h);
+    const px = g.getImageData(0, 0, 640, 640).data, rgb = new Uint8Array(640 * 640 * 3);
+    for (let i = 0, j = 0; i < px.length; i += 4) { rgb[j++] = px[i]; rgb[j++] = px[i + 1]; rgb[j++] = px[i + 2]; }
+    const r = await fetch("/api/vision", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: rgb });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.status);
+    g.lineWidth = 3; g.font = "bold 18px system-ui"; g.strokeStyle = "#4f7dff"; g.fillStyle = "#4f7dff";
+    for (const o of d.objetos) {
+      const [x1, y1, x2, y2] = o.caja;
+      g.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      g.fillText(`${o.nombre} ${Math.round(o.conf * 100)}%`, x1 + 4, Math.max(18, y1 - 6));
+    }
+    const shot = $("shot"); shot.src = c.toDataURL("image/jpeg", 0.85); shot.classList.add("on");
+    clearTimeout(S.shotT); S.shotT = setTimeout(() => shot.classList.remove("on"), 9000);
+    return d.texto;
+  } catch (e) {
+    return "No pude usar la cámara: " + e.message;
+  } finally {
+    if (stream) stream.getTracks().forEach((t) => t.stop());   // la luz de la cámara se apaga en cuanto termina
+  }
+}
+function fillVoices(list) {
+  S.voices = list;
+  $("voice").innerHTML = list.map((v) => `<option ${v === S.voice ? "selected" : ""}>${v}</option>`).join("");
+}
+$("voice").onchange = (e) => { S.voice = e.target.value; store.set("voice", S.voice); };
+function bindRange(id, key, fmt) {
+  const el = $(id), out = $(id + "v"); el.value = S[key]; out.textContent = fmt(S[key]);
+  el.oninput = () => { S[key] = +el.value; out.textContent = fmt(S[key]); store.set(key === "silence" ? "silence" : key, S[key]); };
+}
+bindRange("speed", "speed", (v) => v.toFixed(2) + "×");
+bindRange("sens", "sens", (v) => v.toFixed(1) + "×");
+bindRange("sil", "silence", (v) => v.toFixed(1) + " s");
+$("try").onclick = () => speak(`Hola, soy ${S.name}. Así sueno con esta voz. ¿Agendamos una cita para mañana a las 11:00 am?`, 0);
+$("gear").onclick = () => $("panel").classList.add("open");
+$("close").onclick = () => $("panel").classList.remove("open");
+$("loadcat").onclick = async () => {
+  $("loadcat").disabled = true; $("cat").innerHTML = '<p class="note">Cargando catálogo…</p>';
+  try {
+    const r = await fetch("/api/voz/catalogo"); const list = await r.json();
+    if (!r.ok) throw new Error(list.detail);
+    $("cat").innerHTML = list.map((v) => `<div class="cat"><div>${v.id}<small>${v.region} · ${v.calidad} · ${v.mb} MB</small></div>
+      ${v.instalada ? '<small>instalada</small>' : `<button class="btn" data-v="${v.id}">Descargar</button>`}</div>`).join("");
+    $("cat").querySelectorAll("button[data-v]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true; b.textContent = "Descargando…";
+      const r2 = await fetch("/api/voz/descargar", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ voz: b.dataset.v }) });
+      const d = await r2.json();
+      if (!r2.ok) { b.textContent = "Error"; $("hint").textContent = d.detail; return; }
+      S.voice = b.dataset.v; store.set("voice", S.voice); fillVoices(d.voces);
+      b.replaceWith(Object.assign(document.createElement("small"), { textContent: "instalada ✓" }));
+    }));
+  } catch (e) { $("cat").innerHTML = `<p class="note">No se pudo cargar: ${e.message}</p>`; }
+  $("loadcat").disabled = false;
+};
+
+// ======================================================================= controles
+$("mute").onclick = () => { S.muted = !S.muted; $("mute").classList.toggle("off", S.muted); $("mute").textContent = S.muted ? "🔇" : "🎙"; setPhase(S.phase); };
+cv.onclick = pushToTalk;
+$("f").onsubmit = (e) => { e.preventDefault(); const v = $("t").value.trim(); if (v) { $("t").value = ""; sendText(v); } };
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.code === "Space") { e.preventDefault(); pushToTalk(); }
+  else if (e.key === "Escape") { stopSpeaking(); $("panel").classList.remove("open"); }
+  else if (e.key === "m" || e.key === "M") $("mute").click();
+});
+
+async function boot() {
+  try {
+    if (!(await loadConfig())) return;
+    await initAudio();
+    if (ctx.state === "suspended") {                // el navegador exige un clic para activar el audio
+      $("start").style.display = "grid";
+      await new Promise((res) => ($("start").onclick = res));
+      $("start").style.display = "none"; await ctx.resume();
+    }
+    setPhase("idle");
+    speak(`Hola, aquí ${S.name}. Llámame por mi nombre cuando me necesites.`, 0);
+  } catch (e) {
+    setPhase("idle", "Sin micrófono: " + e.message);
+  }
+}
+boot();
+</script>
+</body>
+</html>
