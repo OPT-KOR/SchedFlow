@@ -27,7 +27,10 @@ from .automata.text import normalize
 from .automata.vocab import WEEKDAY_NAMES
 from .automata.transducer import DateRef, DateTimeTransducer, TimeRef, Transduccion
 from .db.database import Database
+from .automata import sfl
+from .instruccion import ACLARAR_TXT, RECHAZAR_TXT, Validador, compilar
 from .llm.extractor import LLMExtractor, appears_in
+from .llm.instructor import Instructor
 from .services.catalog import Catalog, ServiceMatch
 from .services.clock import Clock
 from .services.availability import Availability
@@ -205,9 +208,12 @@ class Agent:
     def __init__(self, db: Database, catalog: Catalog, availability: Availability, runner: ToolRunner,
                  tasks: TaskService, clock: Clock, llm: LLMExtractor | None = None, llm_mode: str = "off") -> None:
         self.db, self.catalog, self.av, self.runner, self.tasks, self.clock = db, catalog, availability, runner, tasks, clock
-        self.llm, self.llm_mode = llm, llm_mode          # off | assist | always
+        self.llm, self.llm_mode = llm, llm_mode          # off | assist | always | instruccion
         prof = catalog.perfil()
         self.max_dias = prof["max_dias"]
+        # modo «instruccion»: el LLM traduce cada petición nueva a SFL (léxico → AFD → validador → FSM)
+        self.instructor = Instructor(llm.backend) if llm else None
+        self.validador = Validador(catalog, self.max_dias)
         cf = tuple(sorted(prof["datos_cliente"], key=lambda f: f == "nombre"))  # contacto primero, nombre al final
         self.pedir_motivo = prof.get("pedir_motivo", False)
         self.flows: dict[str, FlowFSM] = build_flows(cf, motivo=self.pedir_motivo)
@@ -284,6 +290,7 @@ class Agent:
             st = self._load(sesion)
             before = {"flujo": st["flujo"], "estado": st["estado"]}
             t0, rep, err = time.perf_counter(), None, None
+            last_audit = self.db.one("SELECT COALESCE(MAX(id), 0) AS m FROM auditoria_herramientas")["m"]
             try:
                 rep = self._handle(st, (text or "").strip())
             except Exception as e:                 # se registra y se re-lanza
@@ -291,6 +298,8 @@ class Agent:
                 raise
             finally:
                 self._save(st)
+                if rep is not None:
+                    rep.trace["herramientas"] = self._tools_since(sesion, last_audit)
                 self._log_turn(sesion, text, before, st, rep, err, t0)
             self._unstick(st, before, rep)
             self._tema(st, rep)
@@ -346,6 +355,19 @@ class Agent:
         rep.accion = rep.accion or r2.accion
         return rep
 
+    def _tools_since(self, sesion: str, last_id: int) -> list[dict]:
+        """Herramientas que se llamaron en este turno (de la tabla de auditoría): la «acción ejecutada» real."""
+        rows = self.db.all("SELECT herramienta, permitido, razon, resultado_json FROM auditoria_herramientas "
+                           "WHERE id > ? AND sesion = ? ORDER BY id", (last_id, sesion))
+        out = []
+        for r in rows:
+            try:
+                ok = bool(json.loads(r["resultado_json"] or "{}").get("ok"))
+            except json.JSONDecodeError:
+                ok = False
+            out.append({"herramienta": r["herramienta"], "permitido": bool(r["permitido"]), "razon": r["razon"], "ok": ok})
+        return out
+
     def _log_turn(self, sesion, text, before, st, rep, err, t0) -> None:
         if not self.turnlog:
             return
@@ -356,6 +378,7 @@ class Agent:
                 "despues": {"flujo": st["flujo"], "estado": st["estado"]},
                 "intent": rep.intent if rep else None, "afd": tr.get("afd"), "llm": tr.get("llm"),
                 "arbitro": tr.get("arbitro"), "llm_flujo": tr.get("llm_flujo"), "correcciones": tr.get("correcciones"),
+                "sfl": tr.get("sfl"), "herramientas": tr.get("herramientas"),
                 "cambio_de_flujo": tr.get("cambio_de_flujo"), "respuesta": rep.text if rep else None,
                 "accion": rep.accion if rep else None, "error": err, "ms": round((time.perf_counter() - t0) * 1000)})
         except Exception:
@@ -435,6 +458,10 @@ class Agent:
         return None
 
     def _route(self, st: dict, an: Analysis, trace: dict) -> Reply:
+        if not st["flujo"] and not st["ipend"]:
+            rep = self._sfl_turn(st, an, trace)          # modo «instruccion»: el LLM interpreta primero
+            if rep is not None:
+                return rep
         intent = an.afd.intent
         pc = self._pc_command(st, an)
         if pc:
@@ -522,6 +549,8 @@ class Agent:
             ip, st["ipend"] = st["ipend"], None
             if intent == Intent.AFIRMAR and ip.get("reformulada"):
                 trace["reformulado"] = ip["text"]
+                if ip["text"].startswith("/"):           # orden compilada de una instrucción SFL («/tarea …»)
+                    return self._command(st, ip["text"])
                 return self._route(st, self._analyze(ip["text"], st), trace)
             if intent == Intent.AFIRMAR:
                 an2 = self._analyze(ip["text"], st)
@@ -610,6 +639,82 @@ class Agent:
         if final in (Intent.AFIRMAR, Intent.NEGAR):
             return Reply("No tengo nada pendiente por confirmar. ¿En qué te ayudo?")
         return Reply("¿En qué te ayudo?")
+
+    # ============================================================ modo «instruccion»: LLM → SFL → autómatas → FSM
+    def _sfl_turn(self, st: dict, an: Analysis, trace: dict) -> Reply | None:
+        """Pipeline de la arquitectura de referencia para una petición NUEVA (sin flujo abierto):
+            1. el LLM traduce el texto a una instrucción SFL (una línea);
+            2. léxico + AFD la aceptan o la rechazan (automata/sfl.py);
+            3. el validador comprueba tipos, reglas de negocio, anclaje en el texto y permisos (instruccion.py);
+            4. verificación cruzada con el AFD de intención sobre el texto original;
+            5. la instrucción se compila a una orden canónica que ejecuta la FSM de siempre (con confirmación).
+        Devuelve None para seguir con el enrutamiento determinista (respaldo) cuando el LLM no está disponible o su
+        salida no pertenece al lenguaje. Todo queda en trace["sfl"] (y de ahí en la bitácora)."""
+        if self.llm_mode != "instruccion" or not self.instructor or "sfl" in trace or trace.get("reformulado") \
+                or len(an.text) > 300:
+            return None
+        tema = st["mem"].get("tema")
+        if tema and an.trans.dates and not (an.afd.labels - {"URGENTE"}) and len(an.norm.split()) <= 6:
+            return None                                # «¿y el sábado?»: continúa el tema anterior (paso 2b de _route)
+        servicios = [s["nombre"] for s in self.catalog.servicios()]
+        hoy = self.clock.now().date()
+        gen = self.instructor.generar(an.text, hoy, servicios)
+        log = trace["sfl"] = {"llm": gen.as_dict()}
+        if not gen.disponible:
+            log["decision"] = "RESPALDO_AFD: LLM no disponible"
+            return None
+        res = sfl.analizar(gen.linea)
+        log["analisis"] = res.as_dict()
+        if not res.ok:
+            log["decision"] = "RESPALDO_AFD: la instrucción no pertenece al lenguaje"
+            return None
+        ins = res.instruccion
+        afd_knows = an.afd.known and an.afd.intent != Intent.DESCONOCIDO
+        if ins.comando.verbo in ("ACLARAR", "RECHAZAR"):
+            motivo = ins.params["motivo"]
+            if afd_knows:      # el AFD sí reconoce algo (saludo, info, voz…): lo atiende el enrutamiento de siempre
+                log["decision"] = f"RESPALDO_AFD: {ins.comando.verbo} pero el AFD reconoce {an.afd.intent.value}"
+                return None
+            log["decision"] = f"{ins.comando.verbo} {motivo}"
+            texto = (ACLARAR_TXT[motivo].format(servicios=", ".join(servicios)) if ins.comando.verbo == "ACLARAR"
+                     else RECHAZAR_TXT[motivo])
+            return Reply(texto, intent=ins.comando.verbo)
+        val = self.validador.validar(ins, an.text, an.trans, hoy)
+        log["validacion"] = val.as_dict()
+        if not val.ok:
+            inexistente = next((e for e in val.errores if e.startswith("servicio_inexistente:")), None)
+            if inexistente:
+                log["decision"] = "RECHAZO_SEMANTICO: servicio inexistente"
+                return Reply(f"No ofrecemos «{inexistente.split(':', 1)[1]}». Tenemos: {', '.join(servicios)}. "
+                             f"¿Cuál te interesa?", intent=ins.comando.intencion)
+            log["decision"] = "RESPALDO_AFD: validación semántica"
+            return None
+        target = Intent(ins.comando.intencion)
+        orden = compilar(val.instruccion)
+        log["orden"] = orden
+        # verificación cruzada: si el AFD reconoce OTRA intención y la del LLM escribe datos, se pregunta antes
+        if afd_knows and an.afd.intent != target and ins.comando.tipo == "escritura" \
+                and not (an.afd.ambiguous or an.afd.weak) and an.afd.intent not in (Intent.AFIRMAR, Intent.NEGAR):
+            flow = ACTION_FLOW.get(target, "tarea")
+            st["ipend"] = {"flow": flow, "text": orden, "reformulada": True}
+            log["decision"] = f"PEDIR_CONFIRMACION: LLM={target.value} AFD={an.afd.intent.value}"
+            return Reply(f"¿Quieres {FLOW_VERB.get(flow, flow)}? Responde sí o no.", intent=target.value)
+        trace["final"] = target.value
+        if orden.startswith("/"):
+            log["decision"] = "EJECUTAR"
+            return self._command(st, orden)
+        an2 = self._analyze(orden, st)
+        log["afd_orden"] = an2.afd.intent.value
+        if an2.afd.intent != target:
+            log["decision"] = f"RESPALDO_AFD: la orden compilada se reconoció como {an2.afd.intent.value}"
+            return None
+        log["decision"] = "EJECUTAR"
+        rep = self._route(st, an2, trace)
+        rep.intent = rep.intent or target.value
+        notas = " ".join(R.ERRORES[c] for c in val.notas if c in R.ERRORES)
+        if notas:                                  # «Esa fecha no existe en el calendario.» antes de la pregunta
+            rep.text = f"{notas} {rep.text}"
+        return rep
 
     # ============================================================ inicio de flujo
     def _begin(self, st: dict, flow: str, an: Analysis, trace: dict, carried: dict | None = None) -> Reply:

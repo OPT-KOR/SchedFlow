@@ -1,0 +1,92 @@
+{
+  "negocio": {
+    "nombre": "Agenda general (ejemplo)",
+    "zona_horaria": "America/Mexico_City",
+    "slot_min": 15,
+    "anticipacion_min": 60,
+    "max_dias": 60,
+    "datos_cliente": [
+      "nombre",
+      "correo"
+    ],
+    "urgentes": [
+      "me urge",
+      "hoy sin falta"
+    ],
+    "correo_negocio": null,
+    "pedir_motivo": true,
+    "info": {
+      "direccion": "Av. Universidad 123, Irapuato, Gto. (dato de ejemplo)",
+      "telefono": "462 123 4567 (dato de ejemplo)",
+      "pagos": "efectivo, tarjeta de débito o crédito y transferencia",
+      "estacionamiento": "sí, hay estacionamiento gratuito frente al local"
+    }
+  },
+  "servicios": [
+    {
+      "nombre": "Cita",
+      "duracion_min": 30,
+      "alias": [
+        "cita general",
+        "consulta",
+        "asesoria",
+        "visita"
+      ]
+    },
+    {
+      "nombre": "Reunión",
+      "duracion_min": 60,
+      "alias": [
+        "reunion",
+        "junta",
+        "reunion de trabajo",
+        "sesion"
+      ]
+    },
+    {
+      "nombre": "Llamada",
+      "duracion_min": 15,
+      "alias": [
+        "llamada telefonica",
+        "videollamada"
+      ]
+    }
+  ],
+  "recursos": [
+    {
+      "nombre": "Ana",
+      "horario": [
+        {
+          "dias": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "tramos": [
+            [
+              "09:00",
+              "14:00"
+            ],
+            [
+              "15:00",
+              "19:00"
+            ]
+          ]
+        },
+        {
+          "dias": [
+            5
+          ],
+          "tramos": [
+            [
+              "09:00",
+              "14:00"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
