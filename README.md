@@ -29,6 +29,8 @@ ollama list
 python -m schedflow.cli chat --debug          # muestra trace["sfl"]: salida del LLM, tokens, estados, validación
 # 3. Las 20 pruebas del PDF contra el modelo real → docs/resultados/pruebas_instruccion.csv
 python -m schedflow.eval.pruebas_llm          # --modo off para la línea base sin LLM
+# 4. Diagrama de estados del AFD de SFL (generado desde el código) → docs/estados_sfl.html
+python -m schedflow.automata.sfl_html
 ```
 
 Resultados (24/11/2026, Qwen3 8B, RTX 5050): interpretación 90 %, acciones 100 %, rechazos/aclaraciones 100 %,
@@ -38,7 +40,7 @@ Resultados (24/11/2026, Qwen3 8B, RTX 5050): interpretación 90 %, acciones 100 
 
 | Qué | Cómo |
 |---|---|
-| Modelo local Qwen (Ollama) | `ollama pull qwen2.5:7b` (o usa el que tengas) → en `.env`: `SCHEDFLOW_LLM_MODE=instruccion`, `SCHEDFLOW_LLM=ollama`, `OLLAMA_MODEL=...` |
+| Modelo local Qwen (Ollama) | `ollama pull qwen3:8b` (o usa el que tengas) → en `.env`: `SCHEDFLOW_LLM_MODE=instruccion`, `SCHEDFLOW_LLM=ollama`, `OLLAMA_MODEL=...` |
 | Google Calendar | `pip install -r requirements-google.txt`, `credentials.json` de Google Cloud, `SCHEDFLOW_CALENDAR=google` |
 | Notion (tareas) | `NOTION_TOKEN` y `NOTION_DATABASE_ID` en `.env` |
 | Voz | `pip install -r requirements-voice.txt` → `python -m schedflow.cli voz` (o el botón 🎤 del chat web) |
