@@ -51,7 +51,7 @@ PREGUNTAS = {
     "identificador": lambda c: "Para encontrar tus citas dime tu correo o tu teléfono (el que usaste al agendar).",
     "cita_id": lambda c: c["lista_citas"],
     "titulo": lambda c: "¿Cuál es la tarea? Dime qué anoto (por ejemplo: comprar guantes, llamar al proveedor).",
-    "motivo": lambda c: f"¿De qué es {c.get('el_servicio', 'la cita')}? (por ejemplo: con el dentista, revisar el "
+    "motivo": lambda c: f"¿De qué es {c.get('el_servicio', 'la cita')}? (por ejemplo: entrevista de trabajo, revisar el "
                         f"proyecto con Luis; o di «nada más» si no quieres ponerle nombre)",
     "objetivo": lambda c: "¿Qué despejo? (por ejemplo: «despeja mañana», «despeja mis tareas»)",
     "cambio": lambda c: "¿Qué le cambio? Dime la nueva fecha («para el viernes»), el nuevo nombre («que diga comprar "

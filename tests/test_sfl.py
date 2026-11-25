@@ -157,3 +157,17 @@ def test_discrepancia_con_afd_pide_confirmar():
     a = _agente("CANCELAR CITA FECHA 2026-11-24")                # el LLM dice cancelar…
     r = a.agent.handle("web-4", "agenda una reunión el martes")  # …pero el AFD reconoce agendar
     assert r.trace["sfl"]["decision"].startswith("PEDIR_CONFIRMACION") and not _herramientas(r)
+
+
+def test_cli_sfl(capsys):
+    from schedflow.cli import main
+    assert main(["sfl", "CANCELAR CITA FECHA 2026-11-24"]) == 0
+    assert main(["sfl", "CANCELAR CITA FECHA"]) == 1
+    assert "se esperaba: <fecha>" in capsys.readouterr().out
+
+
+def test_cli_debug_muestra_pipeline():
+    from schedflow.cli import _pipeline
+    a = _agente("CANCELAR CITA FECHA 2026-11-24")
+    texto = _pipeline(a.agent.handle("web-5", "cancela mi cita del martes"))
+    assert "[1] LLM" in texto and "q0 →" in texto and "[5] decisión" in texto
