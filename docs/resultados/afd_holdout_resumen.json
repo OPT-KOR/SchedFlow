@@ -1,0 +1,6 @@
+{
+  "fecha_ejecucion": "2026-11-24",
+  "comando": "python -m schedflow.cli evaluar --holdout   (SCHEDFLOW_LLM_MODE=assist, SCHEDFLOW_LLM=ollama, OLLAMA_MODEL=qwen3-8b-8k:latest)",
+  "sintetico": {"n": 600, "exactitud_afd": 1.0, "comando": "python -m schedflow.cli evaluar --n 600 (SCHEDFLOW_LLM_MODE=off)"},
+  "holdout": {"n": 38, "exactitud_afd": 0.5, "exactitud_afd_llm": 0.868, "pide_confirmacion": 0.0, "no_entendido": 0.053, "consulto_llm": 0.632}
+}

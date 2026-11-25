@@ -1,0 +1,16 @@
+{
+  "modo": "off",
+  "modelo": null,
+  "reloj": "2026-11-23T10:00:00",
+  "perfil": "agenda.ejemplo.json",
+  "fecha_ejecucion": "2026-11-24T19:42:05",
+  "casos_aplicables": 10,
+  "casos_rechazo": 10,
+  "P_int_interpretaciones_correctas_pct": null,
+  "P_acc_acciones_correctas_pct": 90.0,
+  "P_rec_rechazos_o_aclaraciones_correctos_pct": 100.0,
+  "instrucciones_aceptadas_por_afd": 0,
+  "escrituras_sin_confirmacion": 0,
+  "latencia_llm_mediana_ms": null,
+  "latencia_primer_turno_mediana_ms": 2.0
+}
