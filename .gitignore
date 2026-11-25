@@ -17,3 +17,8 @@ voices/
 logs/
 # modelo de visión (descargar: onnx-community/yolov10n → models/yolov10n)
 models/
+
+# compilación de LaTeX
+docs/articulo/*.aux
+docs/articulo/*.log
+docs/articulo/*.out
