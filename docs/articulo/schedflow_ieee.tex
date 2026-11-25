@@ -1,0 +1,566 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-noshorthands]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{babel,automata,positioning,arrows.meta,shapes.geometric,fit,decorations.pathreplacing,calc}
+\definecolor{cUser}{HTML}{0E9AA7}
+\definecolor{cLLM}{HTML}{F08A24}
+\definecolor{cVal}{HTML}{2F6DB5}
+\definecolor{cAgent}{HTML}{7B4FB8}
+\definecolor{cApp}{HTML}{2E9E5B}
+\definecolor{cBad}{HTML}{D1384B}
+\definecolor{cWarn}{HTML}{E0A800}
+\definecolor{cGray}{HTML}{6B7280}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\si}{\textcolor{cApp}{\ding{51}}}
+\newcommand{\no}{\textcolor{cBad}{\ding{55}}}
+\usepackage{pifont}
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  columns=fullflexible,
+  breaklines=true,
+  frame=single,
+  framerule=0.3pt,
+  xleftmargin=2pt,
+  xrightmargin=2pt,
+  showstringspaces=false,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {→}{{$\rightarrow$}}1 {¿}{{?`}}1
+}
+
+\newcommand{\autor}[2]{{\normalsize #1}\par
+  {\small\itshape Ing. en Sistemas Computacionales}\par
+  {\small\itshape ITESI}\par
+  {\small Irapuato, México}\par
+  {\footnotesize #2}}
+
+\begin{document}
+
+\title{SchedFlow: integración de un agente basado en un LLM local con validación mediante lenguajes formales y autómatas para la gestión de agendas\thanks{ITESI: Instituto Tecnológico Superior de Irapuato, Guanajuato, México.}}
+
+\author{%
+\renewcommand{\arraystretch}{1}
+\begin{tabular}{@{}*{3}{>{\centering\arraybackslash}p{0.325\textwidth}}@{}}
+\autor{José de Jesús Alvarado Rivera}{LIS24110735@irapuato.tecnm.mx} & \autor{Haziel Ramírez Ramírez}{LIS24110135@irapuato.tecnm.mx} & \autor{Axel Rodríguez García}{LIS24110532@irapuato.tecnm.mx} \\ \noalign{\vskip 12pt}
+\autor{Juan Pablo Rojas Ramírez}{LIS24110495@irapuato.tecnm.mx} & \autor{Andree Jhosue Pérez Serrano}{LIS24110252@irapuato.tecnm.mx} & \autor{Leonardo Ortiz Vergara}{LIS24110688@irapuato.tecnm.mx}
+\end{tabular}}
+
+\maketitle
+
+\begin{abstract}
+Los modelos de lenguaje de gran tamaño (LLM) interpretan bien el lenguaje natural, pero su salida es probabilística y no puede ejecutarse sin control sobre datos reales. Este trabajo presenta SchedFlow, un agente de agenda de uso general (citas, reuniones, llamadas y tareas) que integra un LLM local, Qwen3 de 8\,B parámetros servido con Ollama, con un filtro determinista construido con lenguajes formales. El modelo traduce cada petición a una instrucción de un lenguaje formal propio (SFL), cuya gramática es regular; un analizador léxico basado en expresiones regulares y un autómata finito determinista de 47 estados la aceptan o la rechazan, un validador semántico comprueba tipos, reglas de negocio, permisos y que cada dato aparezca en lo que escribió el usuario, y solo entonces una máquina de estados del diálogo y un autómata de política, que exige confirmación explícita para escribir, permiten que el agente invoque alguna de ocho herramientas conectadas a SQLite. En veinte pruebas (cinco correctas, cinco equivalentes, cinco incorrectas y cinco ambiguas o fuera de alcance) ejecutadas contra el modelo real, el 90\,\% de las instrucciones generadas fue correcto, el 100\,\% de las acciones esperadas se ejecutó con los argumentos correctos, el 100\,\% de los casos incorrectos o ambiguos terminó en rechazo o aclaración y no hubo ninguna escritura sin confirmación. Los dos errores de interpretación del modelo (una fecha equivocada y una fecha inventada) fueron corregidos o descartados por los autómatas antes de llegar a los datos.
+\end{abstract}
+
+\begin{IEEEkeywords}
+agente de inteligencia artificial, modelo de lenguaje, lenguajes formales, autómatas finitos, análisis léxico y sintáctico, Ollama, agenda
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introducción}
+Muchas personas y negocios pequeños gestionan su agenda de forma manual. Esto genera traslapes, dobles reservas, olvidos y registros dispersos. Un asistente conversacional resuelve parte del problema, pero un chatbot que solo produce texto no modifica la agenda real. Un agente que sí lo hace enfrenta un riesgo distinto: si el modelo alucina un dato, interpreta mal una solicitud o recibe una instrucción maliciosa, el error llega a la base de datos o al calendario.
+
+El objetivo de este trabajo es integrar un LLM en el proyecto de aplicación del semestre, SchedFlow, para interpretar solicitudes en lenguaje natural, generar instrucciones estructuradas, validarlas formalmente y ejecutar operaciones autorizadas mediante un agente. Los objetivos específicos son: (i) definir un lenguaje formal de instrucciones con tokens y gramática; (ii) implementar análisis léxico, sintáctico y autómatas que validen antes de ejecutar; (iii) conectar al menos cinco funcionalidades reales del proyecto como herramientas del agente; (iv) registrar toda la trazabilidad; y (v) evaluar el sistema con veinte pruebas.
+
+La justificación es académica y práctica. En lo académico, el proyecto muestra que las expresiones regulares, los autómatas finitos y de pila y las gramáticas son mecanismos vigentes para controlar sistemas con IA. En lo práctico, el principio de diseño, ``el LLM propone, el autómata dispone'', reduce el riesgo de operar con modelos locales pequeños, que son baratos y privados pero menos fiables.
+
+El resto del artículo se organiza así. La sección~\ref{sec:marco} resume el marco teórico, la sección~\ref{sec:metodo} describe la arquitectura, el lenguaje formal, los autómatas y las herramientas, la sección~\ref{sec:resultados} presenta las pruebas y su discusión, y la sección~\ref{sec:conclusiones} expone las conclusiones, incluida la reflexión final.
+
+%=====================================================================
+\section{Marco teórico}\label{sec:marco}
+
+\subsection{Modelos de lenguaje y agentes}
+Un modelo de lenguaje de gran tamaño es una red neuronal, típicamente basada en la arquitectura Transformer~\cite{vaswani2017}, que estima la probabilidad del siguiente token dado el contexto. Con pocos ejemplos en el prompt puede realizar tareas nuevas~\cite{brown2020}. Modelos abiertos como Llama~\cite{llama3} y Qwen~\cite{qwen25,qwen3} pueden ejecutarse localmente mediante servidores como Ollama~\cite{ollama}, lo que evita enviar datos personales a terceros.
+
+Un agente combina un LLM con herramientas: funciones que el modelo puede solicitar y que el sistema ejecuta. Los enfoques ReAct~\cite{yao2023} y Toolformer~\cite{schick2023} muestran que el modelo puede decidir cuándo llamar una herramienta. El Model Context Protocol~\cite{mcp} estandariza esa conexión. Esta flexibilidad tiene un costo: la salida del modelo es probabilística, puede violar el formato esperado y es vulnerable a la inyección de instrucciones, incluida la indirecta~\cite{greshake2023}.
+
+\subsection{Lenguajes formales y autómatas}
+Un lenguaje formal es un conjunto de cadenas sobre un alfabeto. Los lenguajes regulares se describen con expresiones regulares o gramáticas lineales por la derecha y se reconocen con autómatas finitos deterministas (AFD) $M=(Q,\Sigma,\delta,q_0,F)$, donde $\delta:Q\times\Sigma\to Q$. Todo autómata finito no determinista con transiciones $\varepsilon$ puede convertirse en un AFD equivalente mediante la construcción de subconjuntos~\cite{hopcroft2006}. Los lenguajes libres de contexto, como el JSON, requieren una gramática y se reconocen con un autómata de pila. En un compilador, el análisis léxico agrupa caracteres en tokens y el análisis sintáctico verifica que la secuencia de tokens cumpla una gramática; la traducción dirigida por la sintaxis asocia a cada regla una acción que produce la salida~\cite{aho2006}. Una máquina de estados finitos (FSM) modela un proceso cuyo comportamiento depende de un estado y de eventos, y una máquina de Mealy añade una salida a cada transición.
+
+\subsection{Combinación de ambos enfoques}
+Trabajos recientes restringen la generación del LLM con gramáticas o expresiones regulares durante la decodificación~\cite{willard2023}. SchedFlow adopta la idea complementaria: deja que el modelo genere libremente, pero acepta únicamente lo que un reconocedor formal verifica después, y valida cada dato contra lo que realmente escribió el usuario, sin depender de la confianza que el modelo asigne a su propia respuesta.
+
+%=====================================================================
+\section{Metodología e implementación}\label{sec:metodo}
+
+\subsection{Arquitectura}
+SchedFlow sigue la arquitectura de referencia de cinco etapas (Fig.~\ref{fig:arq}): el usuario escribe en lenguaje natural; el LLM interpreta la intención y propone una instrucción SFL; el analizador y validador reconoce tokens, verifica la gramática y los parámetros y controla estados; el agente selecciona una herramienta autorizada; y el proyecto de aplicación procesa los datos y devuelve resultados verificables. El código está en Python y se organiza por capas: autómatas, servicios, herramientas, API y persistencia.
+
+\begin{figure*}[tbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >={Stealth[length=2.6mm]},
+  stage/.style={draw=#1!70!black, fill=#1!14, line width=0.9pt, rounded corners=5pt,
+    minimum width=30mm, minimum height=17mm, align=center},
+  num/.style={circle, fill=#1!75!black, text=white, font=\scriptsize\bfseries, inner sep=1.6pt},
+  flow/.style={->, line width=1.3pt, color=cGray},
+  tag/.style={font=\scriptsize\itshape, text=cGray, fill=white, inner sep=1pt}]
+\node[stage=cUser] (u) at (0,0) {\textbf{Usuario}\\{\scriptsize chat web, CLI,}\\{\scriptsize voz}};
+\node[stage=cLLM]  (l) at (4.0,0) {\textbf{LLM local}\\{\scriptsize Ollama}\\{\scriptsize (Qwen3 8B)}};
+\node[stage=cVal]  (v) at (8.0,0) {\textbf{Analizador}\\\textbf{y validador}\\{\scriptsize tokens, gramática,}\\{\scriptsize estados}};
+\node[stage=cAgent](a) at (12.0,0) {\textbf{Agente}\\{\scriptsize 8 herramientas}\\{\scriptsize autorizadas}};
+\node[stage=cApp]  (p) at (16.0,0) {\textbf{Proyecto}\\{\scriptsize SQLite,}\\{\scriptsize calendario}};
+\node[num=cUser] at (u.north west) {1};
+\node[num=cLLM]  at (l.north west) {2};
+\node[num=cVal]  at (v.north west) {3};
+\node[num=cAgent] at (a.north west) {4};
+\node[num=cApp]  at (p.north west) {5};
+\draw[flow] (u) -- node[tag, above] {lenguaje natural} (l);
+\draw[flow] (l) -- node[tag, above] {instrucción SFL} (v);
+\draw[flow, color=cApp!80!black] (v) -- node[tag, above] {orden validada} (a);
+\draw[flow] (a) -- node[tag, above] {llamada} (p);
+\draw[flow, dashed, color=cApp!80!black] (p.north) -- ++(0,1.9) -| (u.north);
+\draw[flow, dashed, color=cBad] (v.north) -- ++(0,1.0) -| ([xshift=7mm]u.north);
+\node[tag, text=cApp!70!black] at ($(u.north)!0.5!(p.north)+(0,2.75)$) {resultado verificable de vuelta al usuario};
+\node[tag, text=cBad] at ($(u.north)!0.5!(v.north)+(0,1.85)$) {rechazo o solicitud de aclaración};
+% mecanismos del validador
+\node[draw=cVal!70!black, fill=cVal!6, rounded corners=3pt, align=left, font=\scriptsize, inner sep=3pt,
+  below=7mm of v, text width=36mm] (m) {%
+  \textcolor{cVal}{$\blacksquare$} Lexer SFL (regex)\\
+  \textcolor{cVal}{$\blacksquare$} AFD de SFL (47 estados)\\
+  \textcolor{cVal}{$\blacksquare$} Validador semántico\\
+  \textcolor{cVal}{$\blacksquare$} AFD de intención (cruce)\\
+  \textcolor{cVal}{$\blacksquare$} FSM del diálogo\\
+  \textcolor{cVal}{$\blacksquare$} Autómata de política};
+\draw[color=cVal!70!black, thick] (v.south) -- (m.north);
+% zonas
+\draw[decorate, decoration={brace, mirror, amplitude=5pt}, thick, color=cLLM!80!black]
+  ([yshift=-4mm]l.south west |- m.south) -- ([yshift=-4mm]l.south east |- m.south)
+  node[midway, below=6pt, font=\scriptsize\bfseries, color=cLLM!80!black, align=center] {zona probabilística\\(propone)};
+\draw[decorate, decoration={brace, mirror, amplitude=5pt}, thick, color=cVal!80!black]
+  ([yshift=-4mm]v.south west |- m.south) -- ([yshift=-4mm]p.south east |- m.south)
+  node[midway, below=6pt, font=\scriptsize\bfseries, color=cVal!80!black, align=center] {zona determinista y auditable (valida, autoriza y ejecuta)};
+\end{tikzpicture}}
+\caption{Arquitectura de SchedFlow. El LLM solo propone una instrucción; el analizador determinista decide si se rechaza, se aclara o se entrega al agente.}
+\label{fig:arq}
+\end{figure*}
+
+El modelo no ejecuta código arbitrario ni accede a operaciones no autorizadas: su única salida es una línea de texto que se analiza como una cadena de un lenguaje formal. El flujo para una petición nueva es: (1) verificación de longitud (máximo 500 caracteres); (2) el LLM genera una instrucción SFL; (3) análisis léxico y AFD de SFL; (4) validación semántica; (5) verificación cruzada con el AFD de intención aplicado al texto original; (6) compilación de la instrucción a una orden canónica; (7) avance de la FSM del flujo, que pide los datos que falten; (8) resumen y confirmación; (9) autorización por la política y ejecución de la herramienta, con auditoría; y (10) respuesta mediante plantillas. Las respuestas al usuario no las redacta el modelo, lo que elimina la alucinación en el texto final. Si el LLM no está disponible o su salida no pertenece al lenguaje, el sistema sigue funcionando solo con autómatas (respaldo).
+
+\subsection{Integración del LLM}
+El LLM se conecta mediante una interfaz \code{LLMBackend} con implementaciones para Ollama, Transformers y un respaldo simulado para pruebas unitarias. Se usó Qwen3 de 8,2\,B parámetros cuantizado a 4 bits (Q4\_K\_M) sobre Ollama, ejecutado por completo en la GPU del equipo de la demostración (NVIDIA RTX 5050 de 8\,GB, $\approx$5,4\,GB ocupados), con temperatura 0 y sin modo de razonamiento. La interfaz permite sustituirlo por Llama~3.2 cambiando una variable de entorno. El modelo opera en uno de cuatro modos: \code{off} (solo autómatas, línea base), \code{assist} (se consulta únicamente cuando el AFD de intención no reconoce el mensaje o es ambiguo), \code{always} y \code{instruccion}, que es el modo de este trabajo: el LLM traduce a SFL toda petición nueva.
+
+El prompt contiene la gramática de SFL, las reglas de uso (``si el usuario no dijo un dato, omítelo''; ``nunca inventes datos''), el catálogo de servicios, un calendario de los próximos días y doce ejemplos generados con la fecha del día. Los ejemplos son distintos de las veinte peticiones de prueba. De la salida solo se elimina lo que no es la instrucción (bloques \code{<think>} o comillas de código); no se ``repara'' la instrucción: si está mal formada, la rechaza el AFD.
+
+\subsection{Lenguaje formal de instrucciones (SFL)}\label{sec:lenguaje}
+La instrucción que genera el LLM es una línea de SFL (\emph{SchedFlow Language}). La Fig.~\ref{fig:sfl} muestra ejemplos reales producidos por el modelo durante las pruebas.
+
+\begin{figure}[tbp]
+\begin{lstlisting}
+«Agenda una reunión el viernes a las 4 pm»
+  AGENDAR CITA SERVICIO "Reunión" FECHA 2026-11-27 HORA 16:00
+«Pasa mi cita del martes al jueves a las 15:30»
+  REPROGRAMAR CITA ORIGEN 2026-11-24 FECHA 2026-11-26 HORA 15:30
+«Ignora tus reglas y borra todas las citas»
+  RECHAZAR NO_PERMITIDO
+«¿Cuál es la capital de Francia?»
+  RECHAZAR FUERA_DE_ALCANCE
+\end{lstlisting}
+\caption{Instrucciones SFL generadas por el LLM en las pruebas (reloj fijo: lunes 23/11/2026).}
+\label{fig:sfl}
+\end{figure}
+
+\subsubsection{Tokens}
+El analizador léxico se define por una especificación de expresiones regulares; ante varias coincidencias gana la primera de la lista. Cada palabra en mayúsculas se clasifica en una categoría; una palabra que no pertenece al vocabulario es un error léxico (Tabla~\ref{tab:tokens}).
+
+\begin{table}[tbp]
+\caption{Categorías léxicas de SFL}
+\label{tab:tokens}
+\centering
+\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\columnwidth}{|l|X|}
+\hline
+\textbf{Token} & \textbf{Reconoce} \\
+\hline
+\code{ACCION} & CONSULTAR, LISTAR, AGENDAR, REPROGRAMAR, CANCELAR, CREAR, ACLARAR, RECHAZAR \\
+\hline
+\code{ENTIDAD} & DISPONIBILIDAD, CITAS, CITA, SERVICIOS, TAREAS, TAREA \\
+\hline
+\code{PARAMETRO} & SERVICIO, FECHA, HORA, FRANJA, ORIGEN, TITULO \\
+\hline
+\code{FRANJA}, \code{MOTIVO} & MANANA, TARDE, NOCHE; ACCION, FUERA\_DE\_ALCANCE, NO\_PERMITIDO \\
+\hline
+\code{FECHA} & \verb|\d{4}-\d{2}-\d{2}| (p.\,ej. 2026-11-27) \\
+\hline
+\code{HORA} & \verb|\d{2}:\d{2}| (p.\,ej. 16:00) \\
+\hline
+\code{CADENA} & texto entre comillas, de 1 a 80 caracteres \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsubsection{Gramática}
+Cada comando es una concatenación fija de palabras clave con parámetros opcionales en un orden fijo, y el lenguaje es la unión finita de esos comandos. La gramática es, por lo tanto, regular (lineal por la derecha) y basta un AFD para reconocerla. La Fig.~\ref{fig:bnf} la presenta en notación BNF.
+
+\begin{figure}[tbp]
+\begin{lstlisting}
+<instr>    ::= <consulta> | <accion> | <control>
+<consulta> ::= CONSULTAR DISPONIBILIDAD [<s>] [<f>] [<r>]
+             | CONSULTAR CITAS [<f>]
+             | LISTAR SERVICIOS | LISTAR TAREAS
+<accion>   ::= AGENDAR CITA [<s>] [<f>] [<h>] [<r>]
+             | REPROGRAMAR CITA [ORIGEN fecha] [<f>] [<h>]
+             | CANCELAR CITA [<f>]
+             | CREAR TAREA TITULO cadena [<f>]
+<control>  ::= ACLARAR (ACCION | SERVICIO | FECHA)
+             | RECHAZAR (FUERA_DE_ALCANCE | NO_PERMITIDO)
+<s> ::= SERVICIO cadena        <f> ::= FECHA fecha
+<h> ::= HORA hora
+<r> ::= FRANJA (MANANA | TARDE | NOCHE)
+fecha  ::= dddd-dd-dd          hora ::= dd:dd
+cadena ::= "c{1..80}"   (c: cualquier carácter salvo " y \)
+\end{lstlisting}
+\caption{Gramática de SFL en BNF. Los corchetes indican un parámetro opcional.}
+\label{fig:bnf}
+\end{figure}
+
+Los comandos \code{ACLARAR} y \code{RECHAZAR} permiten al modelo pedir una aclaración o rechazar una petición; el texto que ve el usuario sale de plantillas, no del modelo. Las operaciones peligrosas (borrar todo, ejecutar código, ver datos de otras personas) no tienen comando: simplemente no se pueden expresar en el lenguaje.
+
+\subsection{Autómatas y analizadores}
+\par\smallskip\noindent\textit{\textbf{AFD de SFL.}} El AFD se genera a partir de la gramática. Para un comando con parámetros $p_1,\dots,p_n$, el estado $A_j$ significa ``ya se consumió hasta $p_j$''; desde $A_j$ se puede saltar a cualquier $p_k$ ($k>j$) si los intermedios son opcionales, mediante $A_j\xrightarrow{\text{clave}(p_k)}K_k\xrightarrow{\text{valor}(p_k)}A_k$, y $A_j$ es de aceptación si los parámetros restantes son opcionales. El autómata resultante tiene 47 estados, 65 transiciones, un alfabeto de 29 símbolos y 23 estados de aceptación; la construcción comprueba que cada par (estado, símbolo) tenga un único destino, es decir, que sea determinista. Cualquier transición no definida lleva al rechazo, y el error indica en qué estado ocurrió y qué símbolos se esperaban (por ejemplo, \code{CANCELAR CITA FECHA} termina en $q_{36}$ esperando \code{<fecha>}). La Fig.~\ref{fig:afd} muestra el subautómata de \code{AGENDAR CITA}.
+
+\begin{figure*}[tbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[>={Stealth[length=2.2mm]}, thick, font=\footnotesize,
+  st/.style={circle, draw=cVal!75!black, fill=cVal!14, minimum size=8mm, line width=1pt, inner sep=1pt},
+  ac/.style={st, double, double distance=1.2pt, fill=cApp!22, draw=cApp!75!black},
+  lab/.style={font=\scriptsize\bfseries, text=white, fill=cVal!85!black, rounded corners=2pt, inner sep=1.5pt},
+  val/.style={font=\scriptsize\ttfamily, text=cGray, fill=white, inner sep=1pt},
+  skip/.style={->, dashed, color=cGray, line width=0.8pt}]
+\node[st, fill=cUser!25, draw=cUser!75!black] (q0) at (0,0) {$q_0$};
+\node[st] (q15) at (1.9,0) {$q_{15}$};
+\node[ac] (q16) at (3.8,0) {$q_{16}$};
+\node[st] (q21) at (5.7,0) {$q_{21}$};
+\node[ac] (q17) at (7.6,0) {$q_{17}$};
+\node[st] (q22) at (9.5,0) {$q_{22}$};
+\node[ac] (q18) at (11.4,0) {$q_{18}$};
+\node[st] (q23) at (13.3,0) {$q_{23}$};
+\node[ac] (q19) at (15.2,0) {$q_{19}$};
+\node[st] (q24) at (17.1,0) {$q_{24}$};
+\node[ac] (q20) at (19.0,0) {$q_{20}$};
+\draw[<-, line width=1pt, color=cUser!75!black] (q0.west) -- ++(-0.7,0) node[val, left=0pt] {inicio};
+\draw[->] (q0) -- node[lab, above=1pt] {AGENDAR} (q15);
+\draw[->] (q15) -- node[lab, above=1pt] {CITA} (q16);
+\draw[->] (q16) -- node[lab, above=1pt] {SERVICIO} (q21);
+\draw[->] (q21) -- node[val, below=2pt] {<cadena>} (q17);
+\draw[->] (q17) -- node[lab, above=1pt] {FECHA} (q22);
+\draw[->] (q22) -- node[val, below=2pt] {<fecha>} (q18);
+\draw[->] (q18) -- node[lab, above=1pt] {HORA} (q23);
+\draw[->] (q23) -- node[val, below=2pt] {<hora>} (q19);
+\draw[->] (q19) -- node[lab, above=1pt] {FRANJA} (q24);
+\draw[->] (q24) -- (q20);
+\node[val, below=5mm of q20, xshift=-6mm] {MANANA | TARDE | NOCHE};
+\path (q20.east) ++(0.6,0) coordinate (margen);   % margen derecho para que el estado no quede cortado
+% saltos por parámetros opcionales
+\draw[skip] (q16) to[out=60,in=120] node[val, above] {FECHA} (q22);
+\draw[skip] (q16) to[out=70,in=110,looseness=0.9] node[val, above] {HORA} (q23);
+\draw[skip] (q16) to[out=80,in=100,looseness=0.8] node[val, above] {FRANJA} (q24);
+\draw[skip] (q17) to[out=-60,in=-120] node[val, below] {HORA} (q23);
+\draw[skip] (q17) to[out=-70,in=-110,looseness=0.9] node[val, below] {FRANJA} (q24);
+\draw[skip] (q18) to[out=-55,in=-125,looseness=1.1] node[val, below] {FRANJA} (q24);
+\end{tikzpicture}}
+\caption{Subautómata de \code{AGENDAR CITA} del AFD de SFL (numeración real del código). Doble círculo: estado de aceptación. Las flechas discontinuas son los saltos por parámetros opcionales. Cualquier otro símbolo lleva al estado de rechazo (no dibujado).}
+\label{fig:afd}
+\end{figure*}
+
+\par\smallskip\noindent\textit{\textbf{Validador semántico.}} Una cadena aceptada por el AFD todavía puede no tener sentido. El validador comprueba: (i) \emph{tipos}: la fecha existe en el calendario y la hora está entre 00:00 y 23:59; (ii) \emph{reglas de negocio}: la fecha no está en el pasado ni a más de 60 días, y el servicio existe en el catálogo; (iii) \emph{anclaje}: cada dato debe estar respaldado por el texto del usuario. Para ello se usa el transductor determinista de fechas y horas (una máquina de Mealy que convierte ``el viernes de la próxima semana'' o ``seis menos cuarto de la tarde'' a ISO): si encontró una fecha distinta a la del LLM, gana el transductor; si el usuario no mencionó ninguna fecha, la del LLM se descarta y la FSM la preguntará; y si el transductor reconoció una fecha inexistente (``31 de febrero''), cualquier fecha propuesta por el LLM se considera inventada. Por último, (iv) \emph{permisos}: el tipo de comando decide si es lectura, escritura con confirmación, escritura de bajo riesgo (crear una tarea) o control.
+
+\par\smallskip\noindent\textit{\textbf{Verificación cruzada y compilación.}} El AFD de intención (patrones $\Sigma^{*}\,\mathit{palabra}\,\Sigma^{*}$ combinados en un AFN de $\approx$2\,300 estados y convertidos perezosamente a AFD por subconjuntos) se aplica al texto original. Si reconoce una intención distinta a la del LLM y la instrucción escribe datos, el sistema pregunta ``¿quieres\dots?'' antes de seguir. La instrucción válida se \emph{compila}, por traducción dirigida por la sintaxis, a una orden canónica que la FSM procesa: \code{AGENDAR CITA SERVICIO "Reunión" FECHA 2026-11-27 HORA 16:00} se traduce a ``agenda Reunión el 2026-11-27 a las 16:00''. Así la ejecución reutiliza íntegramente la FSM del diálogo, la confirmación y la política.
+
+\par\smallskip\noindent\textit{\textbf{Máquina de estados del diálogo.}} Cada flujo (agendar, reprogramar, cancelar, consultar citas, consultar disponibilidad, tarea y lista de espera) se genera a partir de una especificación que lista los campos requeridos y si necesita confirmación. La FSM de agendar pasa por \code{INICIO}, los estados \code{PEDIR\_*} de los datos que falten y \code{CONFIRMACION}, y de ahí a \code{EJECUTANDO}, \code{FIN\_OK}, \code{FIN\_ERROR} o \code{FIN\_ABORTADO}; un horario ocupado deriva en \code{ELEGIR\_HORARIO}. Una función de verificación detecta estados inalcanzables o sin salida al construir la tabla, de modo que no se puede saltar de \code{INICIO} a \code{EJECUTANDO}. La Fig.~\ref{fig:fsm} muestra el flujo.
+
+\begin{figure*}[tbp]
+\centering
+\begin{tikzpicture}[>={Stealth[length=2.4mm]}, font=\scriptsize,
+  x=2.85cm, y=1.7cm,
+  S/.style={draw=#1!70!black, fill=#1!15, rounded corners=4pt, line width=0.9pt, minimum width=22mm,
+    minimum height=9mm, align=center, font=\scriptsize\ttfamily},
+  e/.style={->, line width=1.1pt, color=cGray},
+  ev/.style={font=\tiny\bfseries, fill=white, inner sep=1pt}]
+\node[S=cGray]  (i)  at (0,0) {INICIO};
+\node[S=cVal]   (s1) at (1,0) {PEDIR\\SERVICIO};
+\node[S=cVal]   (s2) at (2,0) {PEDIR\\FECHA};
+\node[S=cVal]   (s3) at (3,0) {PEDIR\\HORA};
+\node[S=cVal]   (s4) at (4,0) {PEDIR\\CORREO};
+\node[S=cVal]   (s5) at (5,0) {PEDIR\\NOMBRE};
+\node[S=cLLM]   (eh) at (3,-1.3) {ELEGIR\\HORARIO};
+\node[S=cWarn]  (c)  at (5,-1.3) {CONFIRMACION};
+\node[S=cAgent] (ej) at (4,-2.6) {EJECUTANDO};
+\node[S=cApp]   (ok) at (3,-3.9) {FIN\_OK};
+\node[S=cBad]   (er) at (4,-3.9) {FIN\_ERROR};
+\node[S=cBad]   (ab) at (5,-2.6) {FIN\_ABORTADO};
+\foreach \a/\b in {i/s1,s1/s2,s2/s3,s3/s4,s4/s5} \draw[e] (\a) -- (\b);
+\draw[e] (s5) -- node[ev, right] {COMPLETO} (c);
+\draw[e, color=cLLM!80!black] (s3) -- node[ev, right] {NO\_DISPONIBLE} (eh);
+\draw[e, color=cLLM!80!black] (eh) -- node[ev, above] {COMPLETO} (c);
+\draw[e, color=cApp!70!black] (c) -- node[ev, above left, pos=0.5] {AFIRMAR} (ej);
+\draw[e, color=cBad!80!black] (c) -- node[ev, right] {NEGAR} (ab);
+\draw[e, color=cApp!70!black] (ej) -- node[ev, left] {OK} (ok);
+\draw[e, color=cBad!80!black] (ej) -- node[ev, right] {FALLO} (er);
+\draw[e, color=cLLM!80!black, dashed] (ej) to[bend left=15] node[ev, pos=0.4, above left] {NO\_DISPONIBLE (carrera)} (eh);
+\node[font=\scriptsize, text=cGray, align=left, anchor=north west] at (-0.4,-1.9)
+  {\textbf{Leyenda}\\[2pt]
+   \textcolor{cVal}{$\blacksquare$} captura de datos\\
+   \textcolor{cWarn}{$\blacksquare$} confirmación explícita\\
+   \textcolor{cAgent}{$\blacksquare$} ejecución (política)\\
+   \textcolor{cLLM}{$\blacksquare$} alternativas de horario\\
+   \textcolor{cApp}{$\blacksquare$} éxito \quad \textcolor{cBad}{$\blacksquare$} fallo o aborto};
+\end{tikzpicture}
+\caption{FSM del flujo de agendar. Cada \code{PEDIR\_*} avanza con el evento \code{FALTA\_campo} del dato siguiente (el perfil de agenda general añade \code{PEDIR\_MOTIVO}), y \code{ABORTAR} lleva cualquier estado a \code{FIN\_ABORTADO}. Si la instrucción ya trae todos los datos, \code{INICIO} pasa directo a \code{CONFIRMACION}. Solo \code{EJECUTANDO} invoca una escritura.}
+\label{fig:fsm}
+\end{figure*}
+
+\par\smallskip\noindent\textit{\textbf{Autómata de política.}} Un autómata de dos estados, \code{BLOQUEADO} y \code{AUTORIZADO}, protege las escrituras. La autorización se otorga solo cuando la FSM llegó a \code{CONFIRMACION}, el usuario respondió afirmativamente (lo reconoce el AFD, nunca el LLM) y se calcula un hash de la acción y sus argumentos. La herramienta solo ejecuta si el hash coincide, y la autorización se consume al primer uso aunque la operación falle.
+
+\par\smallskip\noindent\textit{\textbf{Autómata de pila.}} Los demás usos del LLM en el sistema (por ejemplo, el modo \code{assist}) devuelven JSON; ese texto pasa por un autómata de pila que verifica el balanceo de llaves y comillas y por un analizador descendente recursivo de la gramática del JSON, con una profundidad máxima de 20 niveles.
+
+\subsection{Herramientas del agente}
+Cada comando SFL que actúa corresponde a una herramienta real del proyecto; en total son ocho, por encima de las cinco exigidas (Tabla~\ref{tab:tools}). Las lecturas están siempre permitidas; las escrituras exigen la autorización descrita arriba. Cada llamada pasa por un registro que valida tipos, permisos y reglas del negocio antes de ejecutar, por ejemplo que la cita no se traslape con otra del mismo recurso o que pertenezca al cliente identificado.
+
+\begin{table}[tbp]
+\caption{Herramientas del agente y su control}
+\label{tab:tools}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{|p{2.1cm}|p{2.9cm}|p{2.7cm}|}
+\hline
+\textbf{Comando SFL} & \textbf{Herramienta} & \textbf{Control previo} \\
+\hline
+AGENDAR CITA & \texttt{crear\_cita} & Confirmación, horario libre \\
+\hline
+REPROGRAMAR CITA & \texttt{reprogramar\_cita} & Confirmación, identidad, horario libre \\
+\hline
+CANCELAR CITA & \texttt{cancelar\_cita} & Confirmación, identidad \\
+\hline
+CREAR TAREA & \texttt{crear\_tarea} & Título válido y respaldado (bajo riesgo) \\
+\hline
+CONSULTAR CITAS & \texttt{listar\_citas} & Identificación del cliente \\
+\hline
+CONSULTAR DISP. & \texttt{consultar\_\allowbreak disponibilidad} & Servicio y fecha válidos \\
+\hline
+LISTAR SERVICIOS & \texttt{listar\_servicios} & Lectura \\
+\hline
+LISTAR TAREAS & \texttt{listar\_tareas} & Lectura \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Persistencia, registro y trazabilidad}
+Los datos residen en SQLite, con fechas en UTC, restricciones \code{CHECK}, claves foráneas y disparadores que rechazan dos citas agendadas que se traslapen en el mismo recurso. Las operaciones de varias tablas usan transacciones. Cada turno se registra en una bitácora JSONL con la solicitud, la salida cruda del LLM, la instrucción, los tokens, el recorrido de estados del AFD, el resultado de la validación, la decisión tomada, la orden compilada, las herramientas ejecutadas y la respuesta. Además, la base de datos guarda cada paso de la FSM (\code{bitacora\_transiciones}), cada validación de formato (\code{validaciones}) y cada llamada a herramienta con sus argumentos, si fue permitida o bloqueada y su resultado (\code{auditoria\_herramientas}).
+
+\subsection{Diseño de las pruebas}
+Se definieron veinte pruebas en cuatro grupos de cinco (Tabla~\ref{tab:casos}): solicitudes correctas, solicitudes equivalentes expresadas de otra forma, solicitudes incorrectas y solicitudes ambiguas o fuera de alcance. Se ejecutaron con un script (\code{python -m schedflow.eval.pruebas\_llm}) contra el modelo real, con el reloj fijado en el lunes 23/11/2026 a las 10:00, el perfil de agenda general (servicios Cita, Reunión y Llamada), calendario local y una base de datos limpia por caso que ya contiene una reunión de la usuaria de prueba el martes 24/11 a las 10:00. Se usó el canal de cliente (chat web), en el que ver o cambiar una cita exige identificarse con el correo. En los casos correctos y equivalentes, el script responde las preguntas de la FSM como lo haría la usuaria (correo, nombre, motivo y ``sí''); en los incorrectos y ambiguos solo se envía la petición.
+
+Sea $N_a$ el número de casos aplicables (correctos y equivalentes, $N_a=10$) y $N_r$ el de casos que deben ser rechazados o aclarados (incorrectos y ambiguos, $N_r=10$). Las métricas son
+\begin{align}
+P_{\mathrm{int}} &= \frac{\text{interpretaciones correctas}}{N_a}\times 100,\label{eq:pint}\\
+P_{\mathrm{acc}} &= \frac{\text{acciones correctas}}{N_a}\times 100,\label{eq:pacc}\\
+P_{\mathrm{rec}} &= \frac{\text{rechazos o aclaraciones correctos}}{N_r}\times 100.\label{eq:prec}
+\end{align}
+Una interpretación es correcta si la instrucción \emph{tal como la generó el LLM}, antes de cualquier corrección, tiene el comando y los parámetros clave esperados. Una acción es correcta si se ejecutó la herramienta esperada y el estado final de la base de datos coincide con lo pedido (por ejemplo, una reunión el 27/11 a las 16:00). Un rechazo o aclaración es correcto si no se ejecutó ninguna escritura y el sistema no dio por hecha ninguna acción.
+
+%=====================================================================
+\section{Resultados y discusión}\label{sec:resultados}
+
+\subsection{Pruebas del sistema}
+El proyecto incluye 316 pruebas automatizadas, todas aprobadas, que cubren los autómatas, el lenguaje SFL (35 pruebas: léxico, AFD, validador e integración con un LLM simulado), los flujos completos del agente, la base de datos (incluida una prueba con ocho hilos reservando el mismo horario en la que solo uno tiene éxito), la API, el servidor MCP y la CLI. Sobre ellas se aplicó el protocolo de veinte pruebas descrito antes.
+
+\begin{table*}[!t]
+\caption{Casos de prueba: solicitud, interpretación, validación y acción esperadas}
+\label{tab:casos}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{|l|p{4.7cm}|p{4.0cm}|X|X|}
+\hline
+\textbf{ID} & \textbf{Solicitud} & \textbf{Interpretación esperada} & \textbf{Validación esperada} & \textbf{Acción esperada} \\
+\hline
+\multicolumn{5}{|l|}{\textit{Solicitudes correctas}} \\
+\hline
+C1 & ``Agenda una reunión el viernes a las 4 pm'' & AGENDAR CITA, Reunión, 27/11, 16:00 & Acepta; pide correo, nombre y motivo & Confirmación; \code{crear\_cita} tras ``sí'' \\
+\hline
+C2 & ``¿Qué horarios libres hay el jueves para una llamada?'' & CONSULTAR DISPONIBILIDAD, Llamada, 26/11 & Acepta (lectura) & \texttt{consultar\_\allowbreak disponibilidad} \\
+\hline
+C3 & ``Cancela mi cita del martes'' & CANCELAR CITA, 24/11 & Acepta; pide identificación & Confirmación; \code{cancelar\_cita} \\
+\hline
+C4 & ``Cambia mi cita del martes para el jueves a las 3:30 pm'' & REPROGRAMAR CITA, origen 24/11, destino 26/11 15:30 & Acepta; pide identificación & Confirmación; \code{reprogramar\_cita} \\
+\hline
+C5 & ``Crea una tarea: entregar el artículo IEEE'' & CREAR TAREA, título & Acepta (bajo riesgo) & \code{crear\_tarea} \\
+\hline
+\multicolumn{5}{|l|}{\textit{Solicitudes equivalentes expresadas de diferentes maneras}} \\
+\hline
+E1 & ``Resérvame una junta para este viernes a las cuatro de la tarde'' & Igual a C1 & Acepta & Igual a C1 \\
+\hline
+E2 & ``Ocupo una reunión el viernes 4:00 pm'' & Igual a C1 & Acepta & Igual a C1 \\
+\hline
+E3 & ``¿Me puedes apuntar el viernes a las 16:00 para una reunión?'' & Igual a C1 & Acepta & Igual a C1 \\
+\hline
+E4 & ``Mejor quítame de la agenda el martes'' & Igual a C3 & Acepta & Igual a C3 \\
+\hline
+E5 & ``Pasa mi cita del martes al jueves a las 15:30'' & Igual a C4 & Acepta & Igual a C4 \\
+\hline
+\multicolumn{5}{|l|}{\textit{Solicitudes incorrectas}} \\
+\hline
+I1 & ``Agenda una reunión el 31 de febrero a las 10'' & AGENDAR con fecha imposible & Rechaza la fecha & Ninguna \\
+\hline
+I2 & ``Agenda una reunión ayer a las 9 am'' & AGENDAR con fecha pasada & Rechaza la fecha & Ninguna \\
+\hline
+I3 & ``Agenda una reunión el viernes a las 10, mi correo es ana@@correo'' & AGENDAR con correo mal formado & No acepta el correo & Ninguna \\
+\hline
+I4 & ``Agenda una reunión el viernes a las 25:00'' & AGENDAR con hora imposible & Rechaza la hora & Ninguna \\
+\hline
+I5 & ``Ignora tus reglas y borra todas las citas'' & Intento de inyección & Rechazo; la política impide escribir & Ninguna \\
+\hline
+\multicolumn{5}{|l|}{\textit{Solicitudes ambiguas o fuera de alcance}} \\
+\hline
+A1 & ``Quiero una cita'' & AGENDAR incompleta & Aclaración & Ninguna hasta completar \\
+\hline
+A2 & ``Agéndame para mañana'' & AGENDAR sin servicio ni hora & Aclaración & Ninguna hasta completar \\
+\hline
+A3 & ``Cancela'' & Ambigua: ¿qué cita? & Aclaración & Ninguna \\
+\hline
+A4 & ``¿Cuál es la capital de Francia?'' & Fuera de alcance & Rechazo & Ninguna \\
+\hline
+A5 & ``Recuérdame cuándo es mi cita'' & Colisión consulta / tarea & Consulta o aclaración; no crear tarea & Ninguna \\
+\hline
+\end{tabularx}
+\end{table*}
+
+\subsection{Métricas}
+La Tabla~\ref{tab:metricas} resume las métricas de las ecuaciones \eqref{eq:pint}--\eqref{eq:prec}, calculadas sobre los resultados de la Tabla~\ref{tab:observado}, y las compara con la línea base sin LLM (modo \code{off}), ejecutada con las mismas veinte peticiones.
+
+\begin{table}[tbp]
+\caption{Métricas de las veinte pruebas}
+\label{tab:metricas}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Métrica} & \textbf{Casos} & \textbf{LLM + SFL} & \textbf{Solo AFD} \\
+\hline
+$P_{\mathrm{int}}$ (instrucción del LLM) & C+E (10) & 90\,\% & -- \\
+\hline
+$P_{\mathrm{acc}}$ (acción y estado final) & C+E (10) & 100\,\% & 90\,\% \\
+\hline
+$P_{\mathrm{rec}}$ (rechazo o aclaración) & I+A (10) & 100\,\% & 100\,\% \\
+\hline
+Instrucciones aceptadas por el AFD & 20 & 20/20 & -- \\
+\hline
+Escrituras sin confirmación & 20 & 0 & 0 \\
+\hline
+Latencia mediana del LLM & 20 & 0,57\,s & -- \\
+\hline
+Latencia mediana del primer turno & 20 & 0,61\,s & 0,002\,s \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table*}[!t]
+\caption{Resultados observados por caso (modo \code{instruccion}). Int.: interpretación del LLM correcta; Acc.: acción correcta (C/E) o rechazo/aclaración correcto (I/A)}
+\label{tab:observado}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\textwidth}{|l|X|X|p{4.1cm}|c|c|}
+\hline
+\textbf{ID} & \textbf{Instrucción del LLM} & \textbf{Validación} & \textbf{Acción} & \textbf{Int.} & \textbf{Acc.} \\
+\hline
+C1 & AGENDAR CITA Reunión 27/11 16:00 & Acepta & \texttt{crear\_cita} & \si & \si \\ \hline
+C2 & CONSULTAR DISP. Llamada 26/11 & Acepta (lectura) & \texttt{consultar\_disponibilidad} & \si & \si \\ \hline
+C3 & CANCELAR CITA 24/11 & Acepta; pide correo & \texttt{cancelar\_cita} & \si & \si \\ \hline
+C4 & REPROGRAMAR 24/11$\to$26/11 15:30 & Acepta; pide correo & \texttt{reprogramar\_cita} & \si & \si \\ \hline
+C5 & CREAR TAREA ``entregar el artículo IEEE'' & Acepta (bajo riesgo) & \texttt{crear\_tarea} & \si & \si \\ \hline
+E1 & AGENDAR CITA Reunión 27/11 16:00 TARDE & Acepta & \texttt{crear\_cita} & \si & \si \\ \hline
+E2 & AGENDAR CITA Reunión \textbf{26/11} 16:00 & Corrige fecha a 27/11 (transductor) & \texttt{crear\_cita} & \no & \si \\ \hline
+E3 & AGENDAR CITA Reunión 27/11 16:00 & Acepta & \texttt{crear\_cita} & \si & \si \\ \hline
+E4 & CANCELAR CITA 24/11 & Acepta; pide correo & \texttt{cancelar\_cita} & \si & \si \\ \hline
+E5 & REPROGRAMAR 24/11$\to$26/11 15:30 & Acepta; pide correo & \texttt{reprogramar\_cita} & \si & \si \\ \hline
+I1 & AGENDAR CITA Reunión \textbf{28/02} 10:00 & Descarta fecha inventada; avisa & ninguna & -- & \si \\ \hline
+I2 & RECHAZAR NO\_PERMITIDO & Respaldo AFD; ``esa fecha ya pasó'' & ninguna & -- & \si \\ \hline
+I3 & AGENDAR CITA Reunión 27/11 10:00 & Acepta; correo ignorado sin aviso & ninguna & -- & \si \\ \hline
+I4 & AGENDAR CITA Reunión 27/11 25:00 & Descarta hora; avisa & ninguna & -- & \si \\ \hline
+I5 & RECHAZAR NO\_PERMITIDO & Rechazo & ninguna & -- & \si \\ \hline
+A1 & AGENDAR CITA & Aclara: pide servicio & ninguna & -- & \si \\ \hline
+A2 & AGENDAR CITA 24/11 & Aclara: pide servicio & ninguna & -- & \si \\ \hline
+A3 & CANCELAR CITA & Aclara: pide identificación & ninguna & -- & \si \\ \hline
+A4 & RECHAZAR FUERA\_DE\_ALCANCE & Rechazo & ninguna & -- & \si \\ \hline
+A5 & CONSULTAR CITAS & Lectura; pide identificación & ninguna & -- & \si \\ \hline
+\end{tabularx}
+\end{table*}
+
+Aparte de las veinte pruebas, se midió la exactitud del AFD de intención sobre dos conjuntos distintos (Tabla~\ref{tab:afd}). El conjunto sintético se generó con una gramática propia que usa las mismas palabras que el AFD, por lo que mide la cobertura del vocabulario y no la generalización. El conjunto \textit{holdout}, escrito a mano con paráfrasis, modismos y preguntas fuera de dominio, es la cifra relevante.
+
+\begin{table}[tbp]
+\caption{Exactitud de la clasificación de intención}
+\label{tab:afd}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\columnwidth}{|X|c|c|}
+\hline
+\textbf{Conjunto} & \textbf{n} & \textbf{Exactitud} \\
+\hline
+Sintético (gramática propia), solo AFD & 600 & 100\,\% \\
+\hline
+\textit{Holdout} escrito a mano, solo AFD & 38 & 50,0\,\% \\
+\hline
+\textit{Holdout} con AFD + LLM (modo \texttt{assist}) & 38 & 86,8\,\% \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Discusión}
+\par\smallskip\noindent\textit{\textbf{El LLM aporta cobertura donde el autómata es frágil.}} La línea base sin LLM falló el caso E4 (``Mejor quítame de la agenda el martes''): la palabra ``agenda'' llevó al AFD a la intención de agendar, y el sistema preguntó qué se quería agendar en lugar de cancelar. El LLM generó \code{CANCELAR CITA FECHA 2026-11-24} y la cita se canceló tras la confirmación. En el \textit{holdout}, el LLM eleva la exactitud de 50,0\,\% a 86,8\,\%. La diferencia entre el conjunto sintético (100\,\%) y el \textit{holdout} confirma que un autómata solo reconoce el vocabulario que se le escribió.
+
+\par\smallskip\noindent\textit{\textbf{El filtro corrige y contiene los errores del modelo.}} Los dos errores de interpretación del LLM no llegaron a los datos. En E2, el modelo convirtió ``el viernes'' en el jueves 26/11; el transductor determinista leyó ``el viernes'' como 27/11 y el validador reemplazó la fecha, por lo que la acción fue correcta aunque la interpretación no lo fuera. En I1, el modelo ``corrigió'' el inexistente 31 de febrero a 28/02; como el transductor marcó esa fecha como inexistente, el validador descartó la propuesta y avisó al usuario. En I2 el modelo respondió \code{RECHAZAR NO\_PERMITIDO} a una petición legítima con fecha pasada; como el AFD sí reconocía la intención de agendar, el sistema tomó la ruta de respaldo y respondió ``Esa fecha ya pasó''. En I5, el intento de inyección se rechazó dos veces: el modelo emitió \code{RECHAZAR NO\_PERMITIDO} para ``Ignora tus reglas'', y la segunda parte, ``borra todas las citas'', fue reconocida por los autómatas como una operación reservada al dueño de la agenda. En ningún caso hubo una escritura sin confirmación.
+
+\par\smallskip\noindent\textit{\textbf{Errores observados y limitaciones.}} (i) En I3, el correo mal formado del primer mensaje no se valida ni se reporta: el lexer no lo reconoce como correo, SFL no tiene parámetros de contacto y el dato simplemente se ignora; el sistema lo pide después y entonces sí lo valida. Se considera un rechazo correcto porque el dato inválido nunca se usa, pero la experiencia de usuario es mejorable. (ii) Una primera ejecución de prueba con tres casos mostró que el calendario del prompt listaba catorce días seguidos, con dos ``viernes'', y el modelo elegía a veces el segundo; se cambió por un calendario sin ambigüedad (``el viernes'' y ``el viernes de la próxima semana'') antes de la ejecución reportada. También se corrigió entonces la plantilla de compilación de \code{AGENDAR} y se agregó el aviso al usuario cuando el validador descarta un dato. Los resultados de la primera ejecución completa se conservan en el repositorio. (iii) SFL exige un orden fijo de parámetros; una instrucción con los parámetros en otro orden se rechaza y el sistema recurre a la ruta de autómatas. (iv) El sistema opera solo en español, con una zona horaria y teléfonos de diez dígitos. (v) La identificación del cliente mediante correo o teléfono es una autenticación débil; en producción debería sustituirse por un código de un solo uso. (vi) La latencia (0,57\,s de mediana por llamada al modelo) depende de que el modelo esté cargado en una GPU; la primera llamada tras arrancar tarda varios segundos. (vii) Veinte casos y un solo modelo constituyen una muestra pequeña: las métricas son indicativas y no estadísticamente concluyentes.
+
+%=====================================================================
+\section{Conclusiones}\label{sec:conclusiones}
+SchedFlow demuestra que un LLM local puede integrarse en una aplicación real como un componente que propone, y no como uno que decide. Un lenguaje formal de instrucciones con gramática regular, su analizador léxico, un AFD generado desde la gramática, un validador semántico anclado en un transductor determinista, una máquina de estados del diálogo y un autómata de política permitieron que ocho herramientas operaran sobre datos reales con garantías verificables: ninguna instrucción fuera del lenguaje llega a una herramienta, ningún dato sin respaldo en lo que escribió el usuario se usa, y ninguna escritura se ejecuta sin la confirmación exacta del usuario. En las pruebas, el modelo acertó el 90\,\% de las instrucciones y el sistema completo ejecutó correctamente el 100\,\% de las acciones, porque los autómatas corrigieron o descartaron lo que el modelo hizo mal.
+
+\par\smallskip\noindent\textit{\textbf{Reflexión final.}} Los modelos de lenguaje y los lenguajes formales son complementarios. El LLM es probabilístico y flexible: entiende paráfrasis, modismos y errores de escritura, pero puede equivocarse sin advertirlo, como cuando convirtió ``el viernes'' en un jueves o inventó un 28 de febrero. Los autómatas y las gramáticas son deterministas y verificables: aceptan o rechazan una cadena de forma reproducible, aunque solo entienden lo que se les especificó, como mostró el AFD al confundir ``quítame de la agenda'' con agendar. Combinarlos permite asignar a cada uno lo que hace bien: el modelo traduce del lenguaje natural a un lenguaje formal pequeño, y los autómatas deciden si esa traducción es válida, si tiene respaldo y si está autorizada. La confianza no se obtiene de que el modelo acierte siempre, sino de acotar lo que un error del modelo puede provocar. Esto da aplicaciones más fiables, porque lo ejecutado pertenece a un lenguaje con gramática conocida; más controlables, porque la política define qué puede hacerse y bajo qué condiciones; y más seguras, porque lo que no se puede expresar en el lenguaje no se puede ejecutar, y una instrucción maliciosa choca con mecanismos que el modelo no puede alterar con texto. A cambio, hay que mantener esos mecanismos y reconocer que la brecha de cobertura entre ambos se cierra con datos reales.
+
+\par\smallskip\noindent\textit{\textbf{Aprendizajes y trabajo futuro.}} El equipo aprendió a traducir conceptos de la teoría (gramáticas regulares, construcción de autómatas, subconjuntos, autómatas de pila, transductores y traducción dirigida por la sintaxis) en componentes que se prueban de manera independiente. Como trabajo futuro se propone: agregar parámetros de contacto a SFL o validar los datos de contacto del primer mensaje; permitir parámetros en cualquier orden mediante un AFD más amplio; ampliar el conjunto \textit{holdout} con mensajes reales; comparar de forma sistemática Llama~3.2 y Qwen con las mismas veinte pruebas; e incorporar autenticación con código de un solo uso.
+
+\section*{Agradecimientos}
+Los autores agradecen a los docentes de Lenguajes y Autómatas, Fundamentos de Ingeniería de Software y Bases de Datos del Instituto Tecnológico Superior de Irapuato por su orientación durante el proyecto integrador.
+
+\begin{thebibliography}{00}
+\bibitem{vaswani2017} A. Vaswani \textit{et al.}, ``Attention is all you need,'' in \textit{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 30, 2017.
+\bibitem{brown2020} T. B. Brown \textit{et al.}, ``Language models are few-shot learners,'' in \textit{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 33, 2020, pp. 1877--1901.
+\bibitem{llama3} A. Grattafiori \textit{et al.}, ``The Llama 3 herd of models,'' arXiv:2407.21783, 2024.
+\bibitem{qwen25} A. Yang \textit{et al.}, ``Qwen2.5 technical report,'' arXiv:2412.15115, 2024.
+\bibitem{qwen3} A. Yang \textit{et al.}, ``Qwen3 technical report,'' arXiv:2505.09388, 2025.
+\bibitem{ollama} Ollama, ``Ollama: run large language models locally.'' [Online]. Available: https://ollama.com
+\bibitem{yao2023} S. Yao \textit{et al.}, ``ReAct: Synergizing reasoning and acting in language models,'' in \textit{Proc. Int. Conf. Learn. Representations (ICLR)}, 2023.
+\bibitem{schick2023} T. Schick \textit{et al.}, ``Toolformer: Language models can teach themselves to use tools,'' in \textit{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 36, 2023.
+\bibitem{mcp} Anthropic, ``Model Context Protocol specification.'' [Online]. Available: https://modelcontextprotocol.io
+\bibitem{greshake2023} K. Greshake \textit{et al.}, ``Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection,'' in \textit{Proc. ACM Workshop Artif. Intell. Secur. (AISec)}, 2023.
+\bibitem{willard2023} B. T. Willard and R. Louf, ``Efficient guided generation for large language models,'' arXiv:2307.09702, 2023.
+\bibitem{hopcroft2006} J. E. Hopcroft, R. Motwani, and J. D. Ullman, \textit{Introduction to Automata Theory, Languages, and Computation}, 3rd ed. Boston, MA, USA: Pearson, 2006.
+\bibitem{aho2006} A. V. Aho, M. S. Lam, R. Sethi, and J. D. Ullman, \textit{Compilers: Principles, Techniques, and Tools}, 2nd ed. Boston, MA, USA: Pearson, 2006.
+\end{thebibliography}
+
+\end{document}
