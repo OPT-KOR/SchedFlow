@@ -1,6 +1,6 @@
 """Genera docs/estados_sfl.html: el AFD de SFL tal como lo construye `build_dfa` (no un dibujo a mano).
 
-    python -m schedflow.automata.sfl_html            # → docs/estados_sfl.html
+    python -m schedflow.automata.sfl_html            # → docs/estados_sfl.html y docs/grafo_sfl.html (sfl_grafo.py)
 
 La página trae los diagramas por comando (Mermaid), la tabla de transiciones completa y un probador que
 recorre la MISMA tabla delta exportada a JSON, para la presentación.
@@ -74,7 +74,8 @@ input{{width:100%;box-sizing:border-box;font:14px ui-monospace,monospace;padding
 </style></head><body><main>
 <h1>Estados de SchedFlow</h1>
 <p class="sub">AFD del lenguaje de instrucciones SFL, generado desde la gramática en <code>schedflow/automata/sfl.py</code>
-(<code>python -m schedflow.automata.sfl_html</code>). El LLM propone una línea SFL; este autómata la acepta o la rechaza.</p>
+(<code>python -m schedflow.automata.sfl_html</code>). El LLM propone una línea SFL; este autómata la acepta o la rechaza.
+<b><a href="grafo_sfl.html">→ Grafo completo interactivo</a></b> (animar instrucciones y elegir el camino).</p>
 <div class="stats"><div class="stat"><b>{estados}</b>estados</div><div class="stat"><b>{transiciones}</b>transiciones</div>
 <div class="stat"><b>{simbolos}</b>símbolos</div><div class="stat"><b>{aceptacion}</b>de aceptación</div></div>
 
@@ -131,9 +132,12 @@ show(4);
 
 
 def main() -> None:
+    from schedflow.automata import sfl_grafo
     SALIDA.parent.mkdir(parents=True, exist_ok=True)
     SALIDA.write_text(generar(), encoding="utf-8")
-    sys.stdout.write(f"{SALIDA}\n")
+    grafo = SALIDA.with_name("grafo_sfl.html")
+    grafo.write_text(sfl_grafo.generar(), encoding="utf-8")
+    sys.stdout.write(f"{SALIDA}\n{grafo}\n")
 
 
 if __name__ == "__main__":

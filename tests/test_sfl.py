@@ -171,3 +171,12 @@ def test_cli_debug_muestra_pipeline():
     a = _agente("CANCELAR CITA FECHA 2026-11-24")
     texto = _pipeline(a.agent.handle("web-5", "cancela mi cita del martes"))
     assert "[1] LLM" in texto and "q0 →" in texto and "[5] decisión" in texto
+
+
+def test_grafo_completo_tiene_todo_el_afd():
+    from schedflow.automata import sfl_grafo
+    d = sfl_grafo.datos()
+    assert {n["id"] for n in d["nodos"]} == set(sfl.DFA.etiqueta)                       # los 47 estados
+    assert sum(len(a["syms"]) for a in d["aristas"]) == len(sfl.DFA.delta)               # las 65 transiciones
+    assert len({(n["x"], n["y"]) for n in d["nodos"]}) == len(d["nodos"])                # ningún estado encimado
+    assert "__DATOS__" not in sfl_grafo.generar()
