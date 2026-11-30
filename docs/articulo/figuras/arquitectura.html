@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Arquitectura SchedFlow</title>
+<style>
+html,body{margin:0;background:#fff}
+svg{display:block;font-family:"Segoe UI",system-ui,sans-serif}
+.t{font-size:23px;font-weight:700;fill:#1c1917;text-anchor:middle}
+.s{font-size:14.5px;fill:#57534e;text-anchor:middle}
+.lab{font-size:14px;font-weight:600;text-anchor:middle}
+.mono{font-family:Consolas,"Cascadia Mono",monospace;font-size:13px;fill:#1c1917}
+.chip{font-size:14px;font-weight:600;fill:#134e4a}
+.chips{font-size:12.5px;fill:#57534e}
+</style></head><body>
+<svg width="1800" height="1000" viewBox="0 0 1800 1000" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#57534e"/></marker>
+  <marker id="arG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15803d"/></marker>
+  <marker id="arR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker>
+  <linearGradient id="gU" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eff6ff"/><stop offset="1" stop-color="#dbeafe"/></linearGradient>
+  <linearGradient id="gL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f3ff"/><stop offset="1" stop-color="#ede9fe"/></linearGradient>
+  <linearGradient id="gV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0fdfa"/><stop offset="1" stop-color="#ccfbf1"/></linearGradient>
+  <linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbeb"/><stop offset="1" stop-color="#fef3c7"/></linearGradient>
+  <linearGradient id="gP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0fdf4"/><stop offset="1" stop-color="#dcfce7"/></linearGradient>
+  <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000" flood-opacity=".12"/></filter>
+</defs>
+
+<!-- título -->
+<text x="900" y="48" class="t" style="font-size:30px">SchedFlow: arquitectura del agente</text>
+<text x="900" y="78" class="s" style="font-size:18px;font-style:italic">el LLM propone, el autómata dispone</text>
+
+<!-- zonas -->
+<rect x="398" y="212" width="264" height="700" rx="18" fill="#faf5ff" stroke="#c4b5fd" stroke-dasharray="7 6"/>
+<rect x="760" y="212" width="1000" height="700" rx="18" fill="#f0fdfa" stroke="#5eead4" stroke-dasharray="7 6"/>
+<text x="530" y="890" class="lab" fill="#6d28d9" style="font-size:16px">ZONA PROBABILÍSTICA</text>
+<text x="530" y="870" class="s" style="font-size:13px">propone</text>
+<text x="1260" y="890" class="lab" fill="#0f766e" style="font-size:16px">ZONA DETERMINISTA Y AUDITABLE</text>
+<text x="1260" y="870" class="s" style="font-size:13px">valida · autoriza · ejecuta · registra</text>
+
+<!-- flechas de regreso -->
+<path d="M1620 262 V120 H170 V255" fill="none" stroke="#15803d" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#arG)"/>
+<rect x="760" y="104" width="300" height="32" rx="16" fill="#fff" stroke="#15803d"/>
+<text x="910" y="126" class="lab" fill="#15803d">✔ resultado verificable al usuario</text>
+<path d="M900 262 V178 H215 V255" fill="none" stroke="#dc2626" stroke-width="3" stroke-dasharray="10 7" marker-end="url(#arR)"/>
+<rect x="420" y="162" width="260" height="32" rx="16" fill="#fff" stroke="#dc2626"/>
+<text x="550" y="184" class="lab" fill="#dc2626">✘ rechazo o pide aclaración</text>
+
+<!-- tarjetas -->
+<g filter="url(#sh)">
+  <rect x="55"   y="262" width="230" height="200" rx="16" fill="url(#gU)" stroke="#2563eb" stroke-width="2"/>
+  <rect x="415"  y="262" width="230" height="200" rx="16" fill="url(#gL)" stroke="#7c3aed" stroke-width="2"/>
+  <rect x="785"  y="262" width="230" height="200" rx="16" fill="url(#gV)" stroke="#0f766e" stroke-width="2"/>
+  <rect x="1145" y="262" width="230" height="200" rx="16" fill="url(#gA)" stroke="#d97706" stroke-width="2"/>
+  <rect x="1505" y="262" width="230" height="200" rx="16" fill="url(#gP)" stroke="#15803d" stroke-width="2"/>
+</g>
+<!-- números -->
+<g font-size="17" font-weight="700" fill="#fff" text-anchor="middle">
+  <circle cx="62" cy="268" r="18" fill="#2563eb"/><text x="62" y="274">1</text>
+  <circle cx="422" cy="268" r="18" fill="#7c3aed"/><text x="422" y="274">2</text>
+  <circle cx="792" cy="268" r="18" fill="#0f766e"/><text x="792" y="274">3</text>
+  <circle cx="1152" cy="268" r="18" fill="#d97706"/><text x="1152" y="274">4</text>
+  <circle cx="1512" cy="268" r="18" fill="#15803d"/><text x="1512" y="274">5</text>
+</g>
+
+<!-- íconos -->
+<!-- usuario + globo -->
+<g transform="translate(140,282)" stroke="#2563eb" stroke-width="3" fill="none" stroke-linecap="round">
+  <circle cx="22" cy="18" r="11" fill="#bfdbfe"/>
+  <path d="M2 58 C2 40 42 40 42 58" fill="#bfdbfe"/>
+  <path d="M50 6 h28 a6 6 0 0 1 6 6 v14 a6 6 0 0 1 -6 6 h-16 l-8 8 v-8 h-4 a6 6 0 0 1 -6 -6 v-14 a6 6 0 0 1 6 -6z" fill="#fff"/>
+  <circle cx="60" cy="19" r="1.5" fill="#2563eb"/><circle cx="67" cy="19" r="1.5" fill="#2563eb"/><circle cx="74" cy="19" r="1.5" fill="#2563eb"/>
+</g>
+<!-- chip IA -->
+<g transform="translate(498,282)" stroke="#7c3aed" stroke-width="3" fill="none" stroke-linecap="round">
+  <rect x="12" y="10" width="40" height="40" rx="7" fill="#ddd6fe"/>
+  <path d="M22 4v6M32 4v6M42 4v6M22 50v6M32 50v6M42 50v6M6 20h6M6 30h6M6 40h6M52 20h6M52 30h6M52 40h6"/>
+  <text x="32" y="37" font-size="16" font-weight="800" fill="#7c3aed" stroke="none" text-anchor="middle">IA</text>
+</g>
+<!-- escudo con palomita -->
+<g transform="translate(868,280)" stroke="#0f766e" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M32 4 L56 13 V32 C56 47 45 56 32 61 C19 56 8 47 8 32 V13 Z" fill="#99f6e4"/>
+  <path d="M20 32 l9 9 l16 -18" stroke-width="4.5"/>
+</g>
+<!-- robot -->
+<g transform="translate(1228,282)" stroke="#d97706" stroke-width="3" fill="none" stroke-linecap="round">
+  <path d="M32 2 v10"/><circle cx="32" cy="3" r="3" fill="#d97706"/>
+  <rect x="10" y="12" width="44" height="36" rx="9" fill="#fde68a"/>
+  <circle cx="24" cy="29" r="4" fill="#d97706"/><circle cx="40" cy="29" r="4" fill="#d97706"/>
+  <path d="M24 40 h16"/><path d="M4 26v8M60 26v8"/>
+  <path d="M20 48 v8 M44 48 v8"/>
+</g>
+<!-- base de datos + calendario -->
+<g transform="translate(1572,282)" stroke="#15803d" stroke-width="3" fill="none">
+  <ellipse cx="24" cy="10" rx="20" ry="7" fill="#bbf7d0"/>
+  <path d="M4 10 v36 c0 4 9 7 20 7 s20 -3 20 -7 v-36" fill="#bbf7d0"/>
+  <path d="M4 22 c0 4 9 7 20 7 s20 -3 20 -7 M4 34 c0 4 9 7 20 7 s20 -3 20 -7"/>
+  <rect x="52" y="18" width="38" height="36" rx="5" fill="#fff"/>
+  <path d="M52 28 h38 M61 13 v9 M81 13 v9"/>
+  <path d="M60 38 h6 M70 38 h6 M80 38 h4 M60 46 h6 M70 46 h6" stroke-width="2.5"/>
+</g>
+
+<!-- textos de tarjetas -->
+<text x="170" y="380" class="t">Usuario</text>
+<text x="170" y="408" class="s">chat web · consola · voz</text>
+<text x="170" y="430" class="s">escribe como quiera</text>
+
+<text x="530" y="380" class="t">LLM local</text>
+<text x="530" y="408" class="s">Ollama · Qwen3 8B</text>
+<text x="530" y="430" class="s">traduce a SFL, no ejecuta</text>
+
+<text x="900" y="380" class="t">Analizador</text>
+<text x="900" y="404" class="t" style="font-size:19px">y validador</text>
+<text x="900" y="430" class="s">tokens · gramática · estados</text>
+
+<text x="1260" y="380" class="t">Agente</text>
+<text x="1260" y="408" class="s">FSM del diálogo</text>
+<text x="1260" y="430" class="s">8 herramientas autorizadas</text>
+
+<text x="1620" y="380" class="t">Proyecto</text>
+<text x="1620" y="408" class="s">SQLite · calendario</text>
+<text x="1620" y="430" class="s">correo · tareas</text>
+
+<!-- flechas principales -->
+<g stroke="#57534e" stroke-width="3.2" marker-end="url(#ar)">
+  <line x1="292" y1="362" x2="405" y2="362"/>
+  <line x1="652" y1="362" x2="775" y2="362"/>
+  <line x1="1022" y1="362" x2="1135" y2="362"/>
+  <line x1="1382" y1="362" x2="1495" y2="362"/>
+</g>
+<g>
+  <rect x="290" y="324" width="118" height="26" rx="13" fill="#fff" stroke="#d6d3d1"/><text x="349" y="342" class="lab" fill="#2563eb" style="font-size:12.5px">lenguaje natural</text>
+  <rect x="654" y="324" width="122" height="26" rx="13" fill="#fff" stroke="#d6d3d1"/><text x="715" y="342" class="lab" fill="#7c3aed" style="font-size:12.5px">instrucción SFL</text>
+  <rect x="1020" y="324" width="118" height="26" rx="13" fill="#fff" stroke="#d6d3d1"/><text x="1079" y="342" class="lab" fill="#0f766e" style="font-size:12.5px">orden validada</text>
+  <rect x="1380" y="324" width="118" height="26" rx="13" fill="#fff" stroke="#d6d3d1"/><text x="1439" y="342" class="lab" fill="#d97706" style="font-size:12.5px">llamada tras «sí»</text>
+</g>
+
+<!-- fila de ejemplo real -->
+<text x="40" y="508" class="lab" fill="#78716c" style="text-anchor:start;font-size:13px;letter-spacing:1px">EJEMPLO REAL (DEMO)</text>
+<g stroke="#d6d3d1" stroke-width="1.5" fill="#fff">
+  <rect x="55" y="520" width="230" height="82" rx="10"/>
+  <rect x="415" y="520" width="230" height="82" rx="10"/>
+  <rect x="785" y="520" width="230" height="82" rx="10"/>
+  <rect x="1145" y="520" width="230" height="82" rx="10"/>
+  <rect x="1505" y="520" width="230" height="82" rx="10"/>
+</g>
+<g stroke="#a8a29e" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#ar)">
+  <line x1="292" y1="561" x2="405" y2="561"/><line x1="652" y1="561" x2="775" y2="561"/>
+  <line x1="1022" y1="561" x2="1135" y2="561"/><line x1="1382" y1="561" x2="1495" y2="561"/>
+</g>
+<text x="170" y="552" class="s" style="fill:#1c1917;font-size:14px">«Agenda una reunión</text>
+<text x="170" y="574" class="s" style="fill:#1c1917;font-size:14px">el viernes a las 4 pm»</text>
+<text x="530" y="548" class="mono" text-anchor="middle">AGENDAR CITA</text>
+<text x="530" y="567" class="mono" text-anchor="middle">SERVICIO "Reunión"</text>
+<text x="530" y="586" class="mono" text-anchor="middle">FECHA 2026-11-27 HORA 16:00</text>
+<text x="900" y="552" class="mono" text-anchor="middle">q0 → q15 → … → q19</text>
+<text x="900" y="576" class="s" style="fill:#15803d;font-weight:700">✔ aceptada y validada</text>
+<text x="1260" y="552" class="s" style="fill:#1c1917;font-size:14px">«¿Confirmas?» → «sí»</text>
+<text x="1260" y="576" class="mono" text-anchor="middle">crear_cita()</text>
+<text x="1620" y="552" class="s" style="fill:#15803d;font-weight:700;font-size:15px">✅ Cita #1 guardada</text>
+<text x="1620" y="576" class="s" style="font-size:13px">y registrada en auditoría</text>
+
+<!-- mecanismos (zona determinista) -->
+<text x="785" y="648" class="lab" fill="#0f766e" style="text-anchor:start;font-size:13px;letter-spacing:1px">AUTÓMATAS QUE DECIDEN</text>
+<g font-size="14">
+  <g transform="translate(785,662)"><rect width="300" height="54" rx="10" fill="#fff" stroke="#5eead4"/><text x="16" y="24" class="chip">① Lexer SFL</text><text x="16" y="43" class="chips">expresiones regulares → tokens</text></g>
+  <g transform="translate(1100,662)"><rect width="300" height="54" rx="10" fill="#fff" stroke="#5eead4"/><text x="16" y="24" class="chip">② AFD de SFL</text><text x="16" y="43" class="chips">47 estados · acepta o rechaza</text></g>
+  <g transform="translate(1415,662)"><rect width="320" height="54" rx="10" fill="#fff" stroke="#5eead4"/><text x="16" y="24" class="chip">③ Validador semántico</text><text x="16" y="43" class="chips">fecha real · servicio existe · dato dicho</text></g>
+  <g transform="translate(785,728)"><rect width="300" height="54" rx="10" fill="#fff" stroke="#5eead4"/><text x="16" y="24" class="chip">④ AFD de intención</text><text x="16" y="43" class="chips">verificación cruzada con el texto</text></g>
+  <g transform="translate(1100,728)"><rect width="300" height="54" rx="10" fill="#fff" stroke="#5eead4"/><text x="16" y="24" class="chip">⑤ FSM del diálogo</text><text x="16" y="43" class="chips">pide datos y el «sí» antes de escribir</text></g>
+  <g transform="translate(1415,728)"><rect width="320" height="54" rx="10" fill="#fff" stroke="#5eead4"/><text x="16" y="24" class="chip">⑥ Autómata de política</text><text x="16" y="43" class="chips">permiso de un solo uso por acción</text></g>
+</g>
+
+<!-- respaldo en la zona del LLM -->
+<g transform="translate(415,662)">
+  <rect width="230" height="120" rx="10" fill="#fff" stroke="#c4b5fd"/>
+  <text x="115" y="26" class="lab" fill="#6d28d9">Si el LLM falla…</text>
+  <text x="115" y="52" class="s" style="font-size:13px">sin respuesta o fuera</text>
+  <text x="115" y="70" class="s" style="font-size:13px">del lenguaje SFL →</text>
+  <text x="115" y="94" class="s" style="font-size:13px;fill:#0f766e;font-weight:700">el AFD de intención</text>
+  <text x="115" y="111" class="s" style="font-size:13px;fill:#0f766e;font-weight:700">atiende (respaldo)</text>
+</g>
+
+<!-- resultados -->
+<g transform="translate(785,800)">
+  <text x="0" y="20" class="lab" fill="#57534e" style="text-anchor:start;font-size:13px;letter-spacing:1px">20 PRUEBAS CON EL MODELO REAL</text>
+  <g font-size="15" font-weight="700">
+    <text x="300" y="21" fill="#0f766e">90 % interpretación</text>
+    <text x="490" y="21" fill="#15803d">100 % acciones</text>
+    <text x="645" y="21" fill="#15803d">100 % rechazos</text>
+    <text x="800" y="21" fill="#dc2626">0 escrituras sin «sí»</text>
+  </g>
+</g>
+</svg>
+</body></html>
