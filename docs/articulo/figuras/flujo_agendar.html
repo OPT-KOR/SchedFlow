@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Flujo agendar</title>
+<style>
+html,body{margin:0;background:#fff}
+svg{display:block;font-family:"Segoe UI",system-ui,sans-serif}
+.c{text-anchor:middle}
+.h{font-size:22px;font-weight:700;fill:#1c1917}
+.s{font-size:16px;fill:#57534e}
+.st{font-family:Consolas,"Cascadia Mono",monospace;font-size:17px;font-weight:700}
+.lab{font-size:15px;font-weight:700}
+.sec{font-size:15px;font-weight:700;letter-spacing:2px;fill:#78716c}
+</style></head><body>
+<svg width="1800" height="900" viewBox="0 0 1800 900" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#44403c"/></marker>
+  <marker id="aG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15803d"/></marker>
+  <marker id="aR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker>
+  <marker id="aB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f766e"/></marker>
+</defs>
+<text x="900" y="46" class="c h" style="font-size:32px">Ruta «agendar»: de la voz a Google Calendar</text>
+<text x="900" y="76" class="c s" style="font-size:18px">«Agenda una reunión el viernes a las 4 pm» · estados reales de la FSM</text>
+
+<!-- 1. Entrada e interpretación -->
+<text x="60" y="128" class="sec">1 · ENTRADA E INTERPRETACIÓN</text>
+<g>
+  <rect x="60" y="146" width="230" height="96" rx="16" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="175" y="186" class="c h">Jarvis / chat</text><text x="175" y="214" class="c s">voz o texto</text>
+  <rect x="380" y="146" width="250" height="96" rx="16" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.5"/>
+  <text x="505" y="186" class="c h">LLM Qwen3</text><text x="505" y="214" class="c s">propone una línea SFL</text>
+  <rect x="720" y="146" width="300" height="96" rx="16" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.5"/>
+  <text x="870" y="186" class="c h">Léxico + AFD</text><text x="870" y="214" class="c s" style="font-family:Consolas,monospace">q0 → … → q19 ✔</text>
+  <rect x="1110" y="146" width="280" height="96" rx="16" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.5"/>
+  <text x="1250" y="186" class="c h">Validador</text><text x="1250" y="214" class="c s">fecha real · servicio existe</text>
+  <rect x="1480" y="146" width="260" height="96" rx="16" fill="#fff" stroke="#d6d3d1" stroke-width="2"/>
+  <text x="1610" y="182" class="c st" fill="#0f766e">AGENDAR CITA</text><text x="1610" y="210" class="c s" style="font-family:Consolas,monospace;font-size:14px">FECHA 2026-12-04 HORA 16:00</text>
+</g>
+<g stroke="#44403c" stroke-width="3" marker-end="url(#a)">
+  <line x1="294" y1="194" x2="372" y2="194"/><line x1="634" y1="194" x2="712" y2="194"/>
+  <line x1="1024" y1="194" x2="1102" y2="194"/><line x1="1394" y1="194" x2="1472" y2="194"/>
+</g>
+<path d="M1610 246 V296 H120 V352" fill="none" stroke="#0f766e" stroke-width="3" marker-end="url(#aB)"/>
+<rect x="760" y="280" width="280" height="32" rx="16" fill="#fff" stroke="#0f766e"/><text x="900" y="302" class="c lab" fill="#0f766e">orden validada → FSM</text>
+
+<!-- 2. FSM -->
+<text x="60" y="346" class="sec" style="opacity:0">.</text>
+<text x="160" y="346" class="sec">2 · FSM DEL DIÁLOGO «AGENDAR»</text>
+<g class="st" text-anchor="middle">
+  <rect x="40" y="360" width="160" height="64" rx="32" fill="#f5f5f4" stroke="#44403c" stroke-width="2.5"/><text x="120" y="398" fill="#1c1917">INICIO</text>
+  <rect x="260" y="360" width="210" height="64" rx="32" fill="#fff" stroke="#0f766e" stroke-width="2.5"/><text x="365" y="398" fill="#0f766e">PEDIR_MOTIVO</text>
+  <rect x="530" y="360" width="210" height="64" rx="32" fill="#fff" stroke="#0f766e" stroke-width="2.5"/><text x="635" y="398" fill="#0f766e">PEDIR_CORREO</text>
+  <rect x="800" y="360" width="210" height="64" rx="32" fill="#fff" stroke="#0f766e" stroke-width="2.5"/><text x="905" y="398" fill="#0f766e">PEDIR_NOMBRE</text>
+  <rect x="1070" y="360" width="210" height="64" rx="32" fill="#fef3c7" stroke="#d97706" stroke-width="3"/><text x="1175" y="398" fill="#92400e">CONFIRMACION</text>
+  <rect x="1340" y="360" width="190" height="64" rx="32" fill="#fff" stroke="#0f766e" stroke-width="2.5"/><text x="1435" y="398" fill="#0f766e">EJECUTANDO</text>
+  <rect x="1590" y="360" width="170" height="64" rx="32" fill="#dcfce7" stroke="#15803d" stroke-width="3"/><text x="1675" y="398" fill="#15803d">FIN_OK</text>
+</g>
+<g stroke="#44403c" stroke-width="2.5" marker-end="url(#a)">
+  <line x1="202" y1="392" x2="254" y2="392"/><line x1="472" y1="392" x2="524" y2="392"/>
+  <line x1="742" y1="392" x2="794" y2="392"/><line x1="1012" y1="392" x2="1064" y2="392"/>
+</g>
+<line x1="1282" y1="392" x2="1334" y2="392" stroke="#15803d" stroke-width="3.5" marker-end="url(#aG)"/>
+<line x1="1532" y1="392" x2="1584" y2="392" stroke="#15803d" stroke-width="3.5" marker-end="url(#aG)"/>
+<text x="1308" y="378" class="c lab" fill="#15803d">«sí»</text><text x="1558" y="378" class="c lab" fill="#15803d">OK</text>
+<g class="s" style="font-size:14px" text-anchor="middle">
+  <text x="228" y="446">FALTA_motivo</text><text x="498" y="446">FALTA_correo</text><text x="768" y="446">FALTA_nombre</text><text x="1038" y="446">COMPLETO</text>
+</g>
+<!-- bucles de dato inválido -->
+<path d="M600 360 C600 330 670 330 670 358" fill="none" stroke="#c2410c" stroke-width="2" marker-end="url(#aR)"/>
+<text x="635" y="334" class="c lab" fill="#c2410c" style="font-size:13px">DATO_INVALIDO</text>
+<!-- ramas -->
+<path d="M1140 426 V500 H1010" fill="none" stroke="#c2410c" stroke-width="2.5" marker-end="url(#aR)"/>
+<rect x="800" y="476" width="206" height="50" rx="25" fill="#fee2e2" stroke="#c2410c" stroke-width="2"/><text x="903" y="507" class="c st" fill="#9a3412" style="font-size:15px">FIN_ABORTADO</text>
+<text x="1022" y="490" class="lab" fill="#c2410c">«no» (NEGAR)</text>
+<path d="M1210 426 V560 H1290" fill="none" stroke="#c2410c" stroke-width="2.5" marker-end="url(#aR)"/>
+<rect x="1296" y="536" width="226" height="50" rx="25" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/><text x="1409" y="567" class="c st" fill="#9a3412" style="font-size:15px">ELEGIR_HORARIO</text>
+<text x="1222" y="608" class="lab" fill="#c2410c">ocupado o fuera de horario (NO_DISPONIBLE)</text>
+<rect x="40" y="476" width="700" height="50" rx="12" fill="#f5f5f4"/>
+<text x="56" y="507" class="s" style="font-size:15px">PEDIR_SERVICIO · PEDIR_FECHA · PEDIR_HORA solo aparecen si la petición no traía ese dato.</text>
+<text x="1435" y="346" class="c lab" fill="#1c1917" style="font-size:14px">permiso BLOQUEADO → AUTORIZADO</text>
+
+<!-- 3. Salidas -->
+<text x="60" y="660" class="sec">3 · QUÉ SE GUARDA</text>
+<path d="M1675 426 V640 H1200" fill="none" stroke="#15803d" stroke-width="3" marker-end="url(#aG)"/>
+<g>
+  <rect x="60" y="680" width="390" height="150" rx="18" fill="#f0fdf4" stroke="#15803d" stroke-width="2.5"/>
+  <text x="255" y="722" class="c h">SQLite</text><text x="255" y="754" class="c s">cita #1 + auditoría de herramientas</text><text x="255" y="782" class="c s" style="font-family:Consolas,monospace;font-size:14px">crear_cita(ok)</text>
+  <rect x="490" y="680" width="430" height="150" rx="18" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="705" y="722" class="c h">Google Calendar</text><text x="705" y="754" class="c s">evento «Reunión: revisar el proyecto…»</text><text x="705" y="782" class="c s">sin red → pendiente_crear → sync</text>
+  <rect x="960" y="680" width="360" height="150" rx="18" fill="#fffbeb" stroke="#d97706" stroke-width="2.5"/>
+  <text x="1140" y="722" class="c h">Correo</text><text x="1140" y="754" class="c s">confirmación al cliente</text><text x="1140" y="782" class="c s">bandeja (outbox) + SMTP</text>
+  <rect x="1360" y="680" width="380" height="150" rx="18" fill="#f5f5f4" stroke="#78716c" stroke-width="2" stroke-dasharray="7 6"/>
+  <text x="1550" y="722" class="c h">Notion</text><text x="1550" y="754" class="c s">ruta «crear tarea»</text><text x="1550" y="782" class="c s">TODO · fecha de vencimiento</text>
+</g>
+<g stroke="#15803d" stroke-width="2.5" marker-end="url(#aG)">
+  <line x1="1200" y1="640" x2="255" y2="640" stroke-width="0"/>
+  <path d="M1200 640 H255 V672" fill="none"/><path d="M705 640 V672" fill="none"/><path d="M1140 640 V672" fill="none"/>
+</g>
+<text x="900" y="872" class="c s" style="font-size:15px">Estados y transiciones tomados de la FSM real (13 estados, 94 transiciones) · ejecución real del 30/11/2026</text>
+</svg>
+</body></html>
