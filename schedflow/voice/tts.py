@@ -6,33 +6,12 @@ import shutil
 import subprocess
 import tempfile
 
-
-_MIN = {"00": "", "15": " y cuarto", "30": " y media", "45": " cuarenta y cinco"}
-
-
-def _hour_words(m: re.Match) -> str:
-    """«11:00 am» → «11 de la mañana»; «12:30 pm» → «12 y media del mediodía»; «7:15 pm» → «7 y cuarto de la noche»."""
-    h, mm, ap = int(m.group(1)), m.group(2), (m.group(3) or "").lower().replace(".", "")
-    mins = _MIN.get(mm, f" {int(mm)}")
-    if not ap:
-        return f"{h}{mins}"
-    if ap == "am":
-        part = "de la madrugada" if h < 6 or h == 12 else "de la mañana"
-    else:
-        part = "del mediodía" if h == 12 else ("de la tarde" if h < 7 else "de la noche")
-    return f"{h}{mins} {part}"
+from .habla import para_hablar
 
 
 def clean_for_speech(text: str) -> str:
-    """Quita adornos que suenan mal al leerse en voz alta."""
-    t = text.replace("✅", "").replace("•", ",").replace("🎉", "")
-    t = re.sub(r"\b(\d{1,2}):([0-5]\d)\s*(a\.?\s?m\.?|p\.?\s?m\.?)?(?=\W|$)", _hour_words, t, flags=re.I)
-    t = re.sub(r"\$\s?(\d+(?:\.\d+)?)", r"\1 pesos", t)
-    t = re.sub(r"#(\d+)", r"número \1", t)
-    t = re.sub(r"\((?:sí/no)\)", "", t)
-    t = re.sub(r"\s*\n+\s*", ". ", t)
-    t = re.sub(r"\s+", " ", t).strip()
-    return re.sub(r"\.\s*\.", ".", t)
+    """Texto de pantalla → texto para decir en voz alta (ver `habla.para_hablar`)."""
+    return para_hablar(text)
 
 
 def split_for_tts(text: str, limit: int = 220) -> list[str]:
