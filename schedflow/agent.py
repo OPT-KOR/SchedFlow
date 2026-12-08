@@ -2110,6 +2110,7 @@ class Agent:
         """De qué es la cita. En la frase inicial sólo tras «cita/reunión… con/de/para…»; respondiendo a «¿de qué es?»
         vale el texto entero. Se quitan fechas, horas y muletillas; «nada más» = sin motivo («-»)."""
         raw = an.text.strip()
+        raw = re.sub(r"\S+@\S+", " ", raw)              # un correo no es el motivo (se toma como correo aparte)
         if whole:
             if normalize(raw).strip(" .,!¡?¿") in MOTIVO_NONE:
                 return "-"
@@ -2119,7 +2120,11 @@ class Agent:
             if m:
                 raw = m.group(1)
         else:
-            m = MOTIVO_RE.search(raw) or (MOTIVO_RE.search(an.original) if an.original else None)
+            def sin_cuando(t: str) -> str:              # «reunión el viernes a las 4 para revisar…»
+                return re.sub(r"\s+", " ", TITLE_TIME_RE.sub(" ", TITLE_DATE_RE.sub(" ", t)))
+            m = next((x for x in (MOTIVO_RE.search(raw), MOTIVO_RE.search(sin_cuando(raw)),
+                                  MOTIVO_RE.search(an.original) if an.original else None,
+                                  MOTIVO_RE.search(sin_cuando(an.original)) if an.original else None) if x), None)
             if not m:
                 return None
             raw = m.group(1)

@@ -131,10 +131,11 @@ def test_escritura_exige_confirmacion():
     a = _agente('AGENDAR CITA SERVICIO "Reunión" FECHA 2026-11-27 HORA 16:00')
     r = a.agent.handle("web-1", "ocupo juntarme el viernes a las 4 de la tarde")
     assert r.trace["sfl"]["decision"] == "EJECUTAR" and "crear_cita" not in _herramientas(r)
-    r = a.agent.handle("web-1", "ana@correo.com")
-    r = a.agent.handle("web-1", "Ana López")
-    if r.estado == "PEDIR_MOTIVO":
-        r = a.agent.handle("web-1", "revisar avances")
+    respuestas = {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Ana López", "PEDIR_MOTIVO": "revisar avances"}
+    for _ in range(4):                               # contesta lo que se pregunte, en el orden que sea
+        if r.estado not in respuestas:
+            break
+        r = a.agent.handle("web-1", respuestas[r.estado])
     assert r.estado == "CONFIRMACION" and "crear_cita" not in _herramientas(r)
     r = a.agent.handle("web-1", "sí")
     assert "crear_cita" in _herramientas(r)
@@ -219,3 +220,14 @@ def test_que_dia_es_manana_y_habla_normal():
     a = _agente("ACLARAR AMBIGUO")
     assert a.agent.handle("app-d", "qué día es mañana").text.startswith("Mañana es martes 24 de noviembre")
     assert "velocidad normal" in a.agent.handle("app-d", "habla normal.").text
+
+
+def test_correo_no_es_motivo_y_motivo_tras_la_fecha():
+    a = _agente('AGENDAR CITA SERVICIO "Reunión" FECHA 2026-11-27 HORA 16:00')
+    r = a.agent.handle("web-m", "agenda una reunión el viernes a las cuatro de la tarde para revisar el presupuesto")
+    assert r.estado != "PEDIR_MOTIVO"
+    b = _agente('AGENDAR CITA SERVICIO "Reunión" FECHA 2026-11-27 HORA 16:00')
+    r = b.agent.handle("web-n", "agenda una reunión el viernes a las cuatro")
+    if r.estado == "PEDIR_MOTIVO":
+        r = b.agent.handle("web-n", "carlos.mendoza@gmail.com")
+        assert "carlos.mendoza@gmail.com" not in str(b.agent._load("web-n")["slots"].get("motivo"))
