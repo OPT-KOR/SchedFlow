@@ -79,6 +79,12 @@ class VoiceService:
             self._sessions[sid] = VoiceSession(self.agent, None, None, sesion=sid)
         return self._sessions[sid]
 
+    def sync_estado(self, sid: str, estado: str | None) -> None:
+        """Un mensaje ESCRITO (p. ej. el correo) avanzó la conversación: la sesión de voz debe saberlo, o el siguiente
+        audio se interpretaría como si aún se pidiera el correo."""
+        if sid in self._sessions:
+            self._sessions[sid].estado = estado or "INICIO"
+
     def transcribe(self, wav: bytes) -> str:
         return self.stt.transcribe(wav_to_float(wav), extra_prompt=self.wake.whisper_prompt())
 

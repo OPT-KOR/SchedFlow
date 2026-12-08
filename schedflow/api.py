@@ -96,6 +96,8 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
             raise HTTPException(429, "Demasiados mensajes; espera un momento.")
         q.append(now)
         r = app.agent.handle(body.session_id, body.message)
+        if voz is not None:
+            voz.sync_estado(body.session_id, r.estado)
         return {"texto": r.text, "flujo": r.flujo, "estado": r.estado, "intent": r.intent, "accion": r.accion}
 
     # ---------------------------------------------------------------- visión local («¿qué ves?»)

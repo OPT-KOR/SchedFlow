@@ -230,10 +230,10 @@ def test_voice_session_uses_email_mode_only_when_asked():
     vs = VoiceSession(app.agent, None, None)
     vs.turn_text("quiero un corte el viernes a las 11 de la mañana")
     assert vs.estado == "PEDIR_CORREO"
-    reply, _ = vs.turn_text("Ramírez, Ramírez, Gaciel, Arroba.")   # sin dominio → inválido → sugiere deletrear
-    assert vs.estado == "PEDIR_CORREO" and "deletréalo" in reply
+    reply, _ = vs.turn_text("Ramírez, Ramírez, Gaciel, Arroba.")   # sin dominio → inválido → pide escribirlo
+    assert vs.estado == "PEDIR_CORREO" and "Escríbelo abajo" in reply
     reply, _ = vs.turn_text("Ramírez Ramírez, hache a zeta i e ele, arroba jimeil punto com")
     assert vs._last_email == "ramirezramirezhaziel@gmail.com" and vs.estado == "PEDIR_NOMBRE"
-    assert "deletréalo" not in reply
+    assert "Escríbelo abajo" not in reply
     vs.turn_text("Haziel Ramírez")                                  # el nombre ya no se trata como correo
     assert vs._last_email is None

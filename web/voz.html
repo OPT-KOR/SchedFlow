@@ -46,6 +46,7 @@
   form input { flex: 1; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(8,12,28,.7);
     color: var(--ink); font: inherit; outline: none; backdrop-filter: blur(8px); }
   form input:focus { border-color: rgba(79,125,255,.6); }
+  form input.ask { border-color: rgba(79,125,255,.85); box-shadow: 0 0 0 3px rgba(79,125,255,.25); }   /* pide escribir el correo */
 
   #start { position: fixed; inset: 0; display: none; place-items: center; z-index: 5; background: rgba(2,4,10,.6);
     backdrop-filter: blur(4px); cursor: pointer; }
@@ -244,12 +245,20 @@ async function sendUtterance(chunks) {
     if (wasSpeaking) stopSpeaking();
     let say = applyAction(d.accion, d.respuesta);
     if (d.accion === "ver") { show(d.oido, say); say = await look(); }
-    show(d.oido, say);
+    show(d.oido, say); askTyping(d.estado);
     S.busy = false;
     await speak(say, d.terminar ? 0 : 12000);
   } catch (e) {
     show(undefined, "No pude procesar el audio: " + e.message); setPhase("idle");
   } finally { S.busy = false; }
+}
+
+// El correo dictado rara vez sale exacto: cuando Jarvis lo pide, el cursor va al cuadro de texto para escribirlo.
+function askTyping(estado) {
+  const t = $("t"), correo = !!estado && estado.endsWith("CORREO");
+  t.placeholder = correo ? "Escribe tu correo y presiona Enter" : `…o escríbele a ${S.name}`;
+  t.classList.toggle("ask", correo);
+  if (correo) t.focus();
 }
 
 async function sendText(text) {
@@ -261,7 +270,7 @@ async function sendText(text) {
     if (!r.ok) throw new Error(d.detail || r.status);
     let say = applyAction(d.accion, d.texto);
     if (d.accion === "ver") { show(undefined, say); say = await look(); }
-    show(undefined, say); await speak(say, 12000);
+    show(undefined, say); askTyping(d.estado); await speak(say, 12000);
   } catch (e) { show(undefined, "Error: " + e.message); setPhase("idle"); }
 }
 

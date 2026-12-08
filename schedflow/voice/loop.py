@@ -6,7 +6,8 @@ from ..automata.nfa_dfa import KeywordMatcher
 from .stt import normalize_spoken, normalize_spoken_email
 
 _EXIT = KeywordMatcher({"SALIR": ["salir", "adios", "terminar", "terminar conversacion", "hasta luego", "colgar"]})
-SPELL_TIP = " Si quieres, deletréalo letra por letra."
+# El correo dictado casi nunca sale exacto (Whisper con nombres y dominios): mejor pedir que lo escriban.
+TYPE_TIP = " Escríbelo abajo, por favor, para que no se me escape ninguna letra."
 
 
 class VoiceSession:
@@ -34,10 +35,10 @@ class VoiceSession:
         self._last_email = heard if email_mode else None
         r = self.agent.handle(self.sesion, heard)
         self.last_accion = r.accion
-        before, self.estado = self.estado, r.estado or "INICIO"
+        self.estado = r.estado or "INICIO"
         text = r.text
-        if email_mode and self.estado == before:   # el correo no pasó la validación: sugerir deletrear
-            text += SPELL_TIP
+        if self.estado.endswith("CORREO") and TYPE_TIP.strip() not in text:   # pide (o vuelve a pedir) el correo
+            text += TYPE_TIP
         return text, False
 
     def run(self) -> None:  # pragma: no cover  (requiere audio)

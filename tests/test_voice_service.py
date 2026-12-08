@@ -90,3 +90,14 @@ def test_voces_kokoro_aparecen_primero_si_esta_el_modelo(tmp_path, monkeypatch):
     (tmp_path / "kokoro" / "voices-v1.0.bin").write_bytes(b"")
     monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
     assert svc.installed_voices() == ["kokoro-em_alex", "kokoro-ef_dora", "kokoro-em_santa", "es_MX-claude-high"]
+
+
+def test_pide_escribir_el_correo_y_lo_escrito_avanza_la_voz():
+    app, s = svc()
+    r = s.handle_heard("v9", "Jarvis, quiero un corte mañana a las 11 de la mañana", "despertar")
+    assert r["estado"] == "PEDIR_CORREO" and "Escríbelo abajo" in r["respuesta"]
+    api = TestClient(create_api(app, voice=s))
+    d = api.post("/api/chat", json={"session_id": "v9", "message": "ana.lopez@gmail.com"}).json()
+    assert d["estado"] == "PEDIR_NOMBRE"
+    r = s.handle_heard("v9", "Ana López", "conversacion")   # el nombre ya no se trata como correo
+    assert r["correo"] is None and "Escríbelo abajo" not in r["respuesta"]
