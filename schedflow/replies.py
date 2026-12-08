@@ -43,19 +43,17 @@ def etiqueta_cita(servicio: str, notas: str | None) -> str:
 
 PREGUNTAS = {
     "servicio": lambda c: "¿Qué quieres agendar? " + c["lista_servicios"],
-    "fecha": lambda c: "¿Para qué día? (por ejemplo: mañana, el viernes, 20 de noviembre)",
-    "hora": lambda c: c.get("sugerencia_hora") or "¿A qué hora? (por ejemplo: 5 pm, 10:30)",
+    "fecha": lambda c: "¿Para qué día?",
+    "hora": lambda c: c.get("sugerencia_hora") or "¿A qué hora?",
     "nombre": lambda c: "¿A nombre de quién agendo?",
     "correo": lambda c: "¿Cuál es tu correo para enviarte la confirmación?",
     "telefono": lambda c: "¿Cuál es tu teléfono de contacto (10 dígitos)?",
     "identificador": lambda c: "Para encontrar tus citas dime tu correo o tu teléfono (el que usaste al agendar).",
     "cita_id": lambda c: c["lista_citas"],
-    "titulo": lambda c: "¿Cuál es la tarea? Dime qué anoto (por ejemplo: comprar guantes, llamar al proveedor).",
-    "motivo": lambda c: f"¿De qué es {c.get('el_servicio', 'la cita')}? (por ejemplo: entrevista de trabajo, revisar el "
-                        f"proyecto con Luis; o di «nada más» si no quieres ponerle nombre)",
-    "objetivo": lambda c: "¿Qué despejo? (por ejemplo: «despeja mañana», «despeja mis tareas»)",
-    "cambio": lambda c: "¿Qué le cambio? Dime la nueva fecha («para el viernes»), el nuevo nombre («que diga comprar "
-                        "leche») o «sin fecha».",
+    "titulo": lambda c: "¿Qué anoto?",
+    "motivo": lambda c: f"¿De qué es {c.get('el_servicio', 'la cita')}?",
+    "objetivo": lambda c: "¿Qué despejo, un día de tu agenda o tus tareas?",
+    "cambio": lambda c: "¿Qué le cambio, la fecha o el nombre?",
     "tarea_ids": lambda c: c["lista_tareas"] + "\n¿Cuál borro? Dime el número (o «todas»).",
 }
 

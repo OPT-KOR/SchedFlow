@@ -211,7 +211,7 @@ def test_unauthorized_write_is_audited_as_blocked(app):
 
 def test_overlong_and_empty_messages(app, talk):
     assert "demasiado largo" in talk("z", "a" * 600).text
-    assert "Escríbeme" in talk("z", "   ").text
+    assert "qué necesitas" in talk("z", "   ").text
 
 
 def test_reset_command(app, talk):

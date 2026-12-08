@@ -6,7 +6,7 @@ from ..automata.nfa_dfa import KeywordMatcher
 from .stt import normalize_spoken, normalize_spoken_email
 
 _EXIT = KeywordMatcher({"SALIR": ["salir", "adios", "terminar", "terminar conversacion", "hasta luego", "colgar"]})
-SPELL_TIP = " Si quieres, deletréalo: por ejemplo «ana, hache a zeta, arroba gmail punto com»."
+SPELL_TIP = " Si quieres, deletréalo letra por letra."
 
 
 class VoiceSession:

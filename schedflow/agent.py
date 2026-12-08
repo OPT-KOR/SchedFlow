@@ -327,7 +327,7 @@ class Agent:
             self._end_flow(st)
             mem["atasco"] = 0
             rep.text = (f"Creo que no nos estamos entendiendo, así que dejé de lado {verb} sin hacer cambios. "
-                        f"¿Qué necesitas? (por ejemplo: «qué tengo el sábado», «agenda una cita», «mis tareas»)")
+                        f"¿Qué necesitas?")
         elif mem["atasco"] == 2:
             rep.text += "\n(Si prefieres dejar esto, di «cancelar» o pídeme otra cosa.)"
 
@@ -386,7 +386,7 @@ class Agent:
 
     def _handle(self, st: dict, text: str) -> Reply:
         if not text:
-            return Reply("Escríbeme qué necesitas (por ejemplo: «quiero una cita mañana a las 5»).")
+            return Reply("Dime qué necesitas.")
         if len(text) > 500:
             return Reply("Tu mensaje es demasiado largo; ¿puedes resumirlo en una o dos frases?")
         if text.startswith("/"):
@@ -746,8 +746,8 @@ class Agent:
             if not st["slots"].get("titulo") and QUESTION_RE.search(an.text):
                 # «¿puedes guardar tareas con fecha?» pregunta CÓMO, no pide guardar nada: no se abre el flujo
                 self._end_flow(st)
-                return Reply("Sí. Dime, por ejemplo: «recuérdame pagar la luz el viernes» o «nueva tarea: llamar al "
-                             "proveedor @mañana». También puedo listarlas («mis tareas») o borrarlas («borra la tarea 2»).")
+                return Reply("Sí. Dime qué anoto y para cuándo, y la guardo. También puedo decirte tus tareas, "
+                             "marcarlas como hechas o borrarlas.")
         _, errs = self._fill(st, an)
         return self._advance(st, an, [R.ERRORES.get(e, e) for _, e in errs])
 
@@ -1917,7 +1917,7 @@ class Agent:
         ids = self._pick_tasks(an)
         if not ids:
             lst = self._list_tasks().text
-            return Reply(lst + "\n¿Cuál marco como hecha? Dime, por ejemplo, «marca la 2 como hecha».")
+            return Reply(lst + "\n¿Cuál marco como hecha? Dime el número.")
         done = []
         for tid in ids:
             t = self.tasks.obtener(tid)

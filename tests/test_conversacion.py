@@ -227,7 +227,7 @@ def test_no_while_asking_a_slot_aborts_without_saving():
 def test_capability_question_does_not_open_a_task():
     app = mk()
     r = talk(app, "¿puedes agendar tareas con fecha?")
-    assert r.flujo is None and "recuérdame" in r.text and not app.tasks.listar(True)
+    assert r.flujo is None and "Dime qué anoto" in r.text and not app.tasks.listar(True)
 
 
 def test_title_without_content_is_rejected():

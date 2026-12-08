@@ -78,10 +78,15 @@ def test_confirmaciones_de_citas_y_tareas():
     assert h("Voy a borrar la tarea #2 «comprar leche». ¿Confirmas? (sí/no)") == "¿Borro la tarea «comprar leche»? (sí/no)"
 
 
-def test_ejemplos_entre_parentesis_se_vuelven_frases():
-    assert clean_for_speech(R.PREGUNTAS["motivo"]({"el_servicio": "la cita"})) == (
-        "¿De qué es la cita? Por ejemplo: entrevista de trabajo, revisar el proyecto con Luis. Si no quieres ponerle "
-        "nombre, di nada más.")
+def test_las_preguntas_no_dan_ejemplos():
+    assert R.PREGUNTAS["motivo"]({"el_servicio": "la reunión"}) == "¿De qué es la reunión?"
+    assert all("ejemplo" not in R.PREGUNTAS[k]({}) for k in ("fecha", "hora", "titulo", "objetivo", "cambio"))
+
+
+def test_ejemplos_entre_parentesis_no_se_dicen():
+    assert h("¿Qué despejo? (por ejemplo: «despeja mañana», «despeja mis tareas»)") == "¿Qué despejo?"
+    assert h("¿De qué es? (por ejemplo: entrevista, junta; o di «nada más» si no quieres ponerle nombre)") == \
+        "¿De qué es? Si no quieres ponerle nombre, di «nada más»."
 
 
 def test_ayuda_hablada_sin_comandos():

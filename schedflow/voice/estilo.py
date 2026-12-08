@@ -185,7 +185,7 @@ def _agenda(texto: str) -> str | None:
 
 AYUDA_HABLADA = ("Puedo agendar, cambiar o cancelar tus citas, decirte qué horarios tienes libres y llevar tus tareas: "
                  "anotarlas, marcarlas como hechas o borrarlas. También te digo la hora y puedo cambiar mi voz o hablar "
-                 "más despacio. Si me equivoco en un dato, dime, por ejemplo, «corrige el correo». ¿Qué necesitas?")
+                 "más despacio. Si me equivoco en un dato, dime cuál y lo corrijo. ¿Qué necesitas?")
 
 
 # ------------------------------------------------------------------------------------------------ frases sueltas
@@ -197,8 +197,8 @@ _FRASES: list[tuple[str, str]] = [
     (r"Responde con el número", "Dime el número"),
     (r"escribe «([^»]+)»", r"di «\1»"),
     (r"otra fecha/hora", "otra fecha u hora"),
-    (r"\(por ejemplo: ([^;()]+); o di «([^»]+)» si ([^)]+)\)", r". Por ejemplo: \1. Si \3, di «\2»."),
-    (r"\(por ejemplo: ([^()]+)\)", r". Por ejemplo: \1."),
+    (r"\s*\(por ejemplo: [^;()]+; o di «([^»]+)» si ([^)]+)\)", r". Si \2, di «\1»."),   # los ejemplos no se dicen
+    (r"\s*\(por ejemplo: [^()]+\)", ""),                                            # (suenan a robot)
     (r"\(o di «cancelar» para dejarlo\)", ". Si prefieres dejarlo, di «cancelar»."),
     (r"\s*Comandos: .*$", ""),
 ]
