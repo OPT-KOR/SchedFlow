@@ -132,8 +132,9 @@ def para_hablar(text: str, hoy: date | None = None) -> str:
     t = re.sub(r"\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?",
                lambda mt: mt.group(1).replace(",", "") + " pesos" + (f" con {int(mt.group(2))} centavos"
                                                                      if mt.group(2) and int(mt.group(2)) else ""), t)
-    t = re.sub(r"\b1\s?min(?:s|utos?)?\b\.?", "1 minuto", t)
-    t = re.sub(r"\b(\d+)\s?min(?:s|utos?)?\b\.?", r"\1 minutos", t)
+    # sólo la abreviatura se come su punto («30 min.»); en «30 minutos.» el punto cierra la frase y se queda
+    t = re.sub(r"\b1\s?(?:mins?\b\.?(?!\s*[A-ZÁÉÍÓÚ¿¡])|minutos?\b)", "1 minuto", t)
+    t = re.sub(r"\b(\d+)\s?(?:mins?\b\.?(?!\s*[A-ZÁÉÍÓÚ¿¡])|minutos?\b)", r"\1 minutos", t)
     t = re.sub(r"\b1\s?(?:h|hr|hrs)\b\.?", "1 hora", t)
     t = re.sub(r"\b(\d+)\s?(?:h|hr|hrs)\b\.?", r"\1 horas", t)
     t = re.sub(r"\b(\d+)\s?[-–—]\s?(\d+)(?=\s?(?:minutos|horas|pesos|días)\b)", r"de \1 a \2", t)   # «10-30 min»

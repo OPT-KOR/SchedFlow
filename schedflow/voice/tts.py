@@ -6,12 +6,14 @@ import shutil
 import subprocess
 import tempfile
 
+from .estilo import hablado
 from .habla import frases, para_hablar
 
 
 def clean_for_speech(text: str) -> str:
-    """Texto de pantalla → texto para decir en voz alta (ver `habla.para_hablar`)."""
-    return para_hablar(text)
+    """Texto de pantalla → cómo se dice: primero el estilo hablado (`estilo.hablado`), luego horas/fechas/símbolos
+    (`habla.para_hablar`)."""
+    return para_hablar(hablado(text))
 
 
 def _env_float(name: str) -> float | None:
