@@ -258,3 +258,10 @@ def test_orden_que_omite_hoy_hereda_la_fecha_dicha():
     a = _agente("AGENDAR CITA HORA 03:00")               # Qwen real omitió «hoy»; NOW = 10:00
     r = a.agent.handle("app-hoy", "agenda una cita para hoy a las tres de la mañana")
     assert r.text.startswith("Esa hora de hoy ya pasó."), r.text
+
+
+def test_mover_una_tarea_no_se_vuelve_reprogramar_cita():
+    a = _agente("REPROGRAMAR CITA ORIGEN 2026-11-24 FECHA 2026-11-28 HORA 16:00")   # salida real de Qwen
+    a.agent.handle("app-tb", "/tarea llamar al banco")
+    r = a.agent.handle("app-tb", "mueve la tarea de llamar al banco para el sábado")
+    assert "«llamar al banco» ahora vence el sábado" in r.text, r.text

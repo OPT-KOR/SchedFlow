@@ -729,6 +729,12 @@ class Agent:
             log["decision"] = "RESPALDO_AFD: validación semántica"
             return None
         target = Intent(ins.comando.intencion)
+        # «mueve la TAREA de llamar al banco…»: el LLM lo volvió «reprogramar cita» con datos inventados.
+        # Si el texto dice «tarea» y el AFD lo reconoce como tarea, una orden sobre citas no se ejecuta.
+        tareas = {Intent.TAREA, Intent.LISTAR_TAREAS, Intent.BORRAR_TAREA, Intent.COMPLETAR_TAREA}
+        if an.afd.intent in tareas and target not in tareas and re.search(r"\btareas?\b", an.norm):
+            log["decision"] = f"RESPALDO_AFD: el texto habla de una tarea y el LLM propuso {target.value}"
+            return None
         orden = compilar(val.instruccion)
         log["orden"] = orden
         # verificación cruzada: si el AFD reconoce OTRA intención y la del LLM escribe datos, se pregunta antes
