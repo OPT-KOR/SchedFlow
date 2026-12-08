@@ -681,6 +681,12 @@ class Agent:
         tema = st["mem"].get("tema")
         if tema and an.trans.dates and not (an.afd.labels - {"URGENTE"}) and len(an.norm.split()) <= 6:
             return None                                # «¿y el sábado?»: continúa el tema anterior (paso 2b de _route)
+        if CLEAR_RE.search(an.norm) and not _creates_task(an.norm):
+            trace["sfl"] = {"decision": "RESPALDO_AFD: despejar la agenda lo resuelve el flujo determinista"}
+            return None                                # el LLM lo traducía a «cancelar una cita»
+        if any(d.end and d.end != d.start for d in an.trans.dates) and                 an.afd.intent in (Intent.CONSULTAR_CITAS, Intent.CONSULTAR_DISP, Intent.LISTAR_TAREAS):
+            trace["sfl"] = {"decision": "RESPALDO_AFD: rango de fechas («esta semana»)"}
+            return None                                # el LLM lo reducía a un solo día
         servicios = [s["nombre"] for s in self.catalog.servicios()]
         hoy = self.clock.now().date()
         gen = self.instructor.generar(an.text, hoy, servicios)
@@ -730,6 +736,8 @@ class Agent:
             return self._command(st, orden)
         an2 = self._analyze(orden, st)
         an2.original = an.text          # la orden SFL resume; el motivo («para ver el avance…») sigue en la frase
+        if not an2.svc.servicio and an.svc.servicio:  # «agenda una cita…» y el LLM omitió SERVICIO: no se pregunta otra vez
+            an2.svc = an.svc
         log["afd_orden"] = an2.afd.intent.value
         if an2.afd.intent != target:
             log["decision"] = f"RESPALDO_AFD: la orden compilada se reconoció como {an2.afd.intent.value}"
@@ -1654,7 +1662,7 @@ class Agent:
                 return "mas_lento" if last == "mas_rapido" else "mas_rapido"
             if re.search(r"\b(?:mas|poco|poquito|todavia|aun)\b", n):   # «un poco más»: otra vez lo mismo
                 return last
-        if "normal" in n.split():
+        if re.search(r"\bnormal\b", n):          # «habla normal.» (con punto) también
             return "velocidad_normal"
         # «hablas muy rápido» = quiere más lento; «hablas muy lento» = quiere más rápido
         if re.search(r"\b(?:hablas|vas) (?:muy |demasiado |bien )?(?:rapido|acelerado)\b|\bmuy acelerado\b", n):
@@ -1932,6 +1940,10 @@ class Agent:
             return "No tengo ese dato registrado." + extra
         if intent == Intent.HORA_FECHA:
             now = self.clock.now()
+            d = an.trans.dates[0].start if an is not None and an.trans.dates else now.date()
+            if d != now.date():                    # «¿qué día es mañana?» / «¿qué día cae el 25?»
+                quien = "Mañana" if d == now.date() + timedelta(days=1) else "Ese día"
+                return f"{quien} es {fmt_date(d)}."
             return f"Hoy es {fmt_date(now.date())} y son las {fmt_hhmm(now.strftime('%H:%M'))}."
         if intent == Intent.REPETIR:
             return st["mem"].get("ultimo") or "Todavía no te he dicho nada. ¿En qué te ayudo?"
