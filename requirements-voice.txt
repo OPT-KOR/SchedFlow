@@ -4,3 +4,4 @@ numpy
 pyttsx3>=2.90      # TTS por defecto (en Linux: apt install espeak-ng)
 # Sistema: PortAudio para sounddevice (Linux: apt install libportaudio2). TTS neuronal opcional: Piper
 piper-tts>=1.3      # TTS neuronal offline (voz es_MX); ver voices/
+kokoro-onnx>=0.6    # TTS neuronal más natural (Kokoro v1.0, Apache 2.0); modelo en voices/kokoro/ (en Python 3.14: --ignore-requires-python)

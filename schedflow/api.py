@@ -56,6 +56,11 @@ def _voice_service(app: App):
     piper_model = os.getenv("PIPER_MODEL", "")
     svc = VoiceService(app.agent, os.getenv("SCHEDFLOW_ASISTENTE", "Jarvis"), stt, ROOT / "voices",
                        Path(piper_model).stem if piper_model else None)
+    # voz por defecto: JARVIS_VOZ (p. ej. «kokoro-ef_dora» o «es_MX-claude-high»); si no, Kokoro si está instalado
+    if os.getenv("JARVIS_VOZ"):
+        svc.voice = os.environ["JARVIS_VOZ"]
+    elif svc.kokoro_installed():
+        svc.voice = "kokoro-em_alex"
     threading.Thread(target=stt._load, daemon=True).start()   # precarga: la primera frase no espera al modelo
     return svc
 

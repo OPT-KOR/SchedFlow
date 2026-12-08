@@ -77,3 +77,16 @@ def test_voice_api_disabled_without_service():
     c = TestClient(create_api(app))
     assert c.get("/api/voz/config").json() == {"disponible": False}
     assert c.post("/api/voz/hablar", json={"texto": "hola"}).status_code == 503
+
+
+def test_voces_kokoro_aparecen_primero_si_esta_el_modelo(tmp_path, monkeypatch):
+    import importlib.util
+    (tmp_path / "es_MX-claude-high.onnx").write_bytes(b"")
+    (tmp_path / "es_MX-claude-high.onnx.json").write_text("{}")
+    svc = VoiceService(None, "Jarvis", None, tmp_path)
+    assert svc.installed_voices() == ["es_MX-claude-high"]          # sin modelo de Kokoro: sólo Piper
+    (tmp_path / "kokoro").mkdir()
+    (tmp_path / "kokoro" / "kokoro-v1.0.onnx").write_bytes(b"")
+    (tmp_path / "kokoro" / "voices-v1.0.bin").write_bytes(b"")
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
+    assert svc.installed_voices() == ["kokoro-em_alex", "kokoro-ef_dora", "kokoro-em_santa", "es_MX-claude-high"]

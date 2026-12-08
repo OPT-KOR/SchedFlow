@@ -125,17 +125,32 @@ class VoiceService:
                 "accion": vs.last_accion}
 
     # ------------------------------------------------------------------ hablar
+    KOKORO_VOICES = ("em_alex", "ef_dora", "em_santa")     # voces en español de Kokoro v1.0
+
+    def kokoro_installed(self) -> bool:
+        d = self.voices_dir / "kokoro"
+        if not ((d / "kokoro-v1.0.onnx").exists() and (d / "voices-v1.0.bin").exists()):
+            return False
+        import importlib.util
+        return importlib.util.find_spec("kokoro_onnx") is not None
+
     def installed_voices(self) -> list[str]:
-        return sorted(p.stem for p in self.voices_dir.glob("*.onnx") if p.with_suffix(".onnx.json").exists())
+        """Kokoro primero (si está su modelo en voices/kokoro/), luego las voces de Piper."""
+        kokoro = [f"kokoro-{v}" for v in self.KOKORO_VOICES] if self.kokoro_installed() else []
+        return kokoro + sorted(p.stem for p in self.voices_dir.glob("*.onnx") if p.with_suffix(".onnx.json").exists())
 
     def _tts_for(self, voice: str | None):
         voice = voice or self.voice or (self.installed_voices() or [None])[0]
         if voice is None:
-            raise RuntimeError("No hay voces de Piper instaladas en voices/")
+            raise RuntimeError("No hay voces instaladas en voices/ (Piper o Kokoro)")
         if voice not in self._tts:
-            from .tts import PiperTTS
             self._tts.clear()                        # una sola voz cargada a la vez (cada una pesa ~100 MB + sesión)
-            self._tts[voice] = PiperTTS(str(self.voices_dir / f"{voice}.onnx"))
+            if voice.startswith("kokoro-"):
+                from .tts import KokoroTTS
+                self._tts[voice] = KokoroTTS(str(self.voices_dir / "kokoro"), voice.removeprefix("kokoro-"))
+            else:
+                from .tts import PiperTTS
+                self._tts[voice] = PiperTTS(str(self.voices_dir / f"{voice}.onnx"))
         return self._tts[voice]
 
     def speak_wav(self, text: str, voice: str | None = None, speed: float = 1.0) -> bytes:

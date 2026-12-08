@@ -122,3 +122,42 @@ class PiperTTS:  # pragma: no cover
             player = shutil.which("aplay") or shutil.which("afplay") or shutil.which("paplay")
             if player:
                 subprocess.run([player, wav], check=False)
+
+
+class KokoroTTS:  # pragma: no cover
+    """Kokoro v1.0 (82M, Apache 2.0) con `kokoro-onnx`: más natural que Piper, ~0.25× tiempo real en CPU.
+
+    Un solo modelo (voices/kokoro/kokoro-v1.0.onnx + voices-v1.0.bin) sirve a todas sus voces: se carga una vez y se
+    comparte entre instancias. Misma interfaz que PiperTTS (`length_scale`, `synthesize`)."""
+
+    SENTENCE_PAUSE = PiperTTS.SENTENCE_PAUSE
+    _models: dict[str, object] = {}
+
+    def __init__(self, model_dir: str, voice: str, lang: str = "es-419", length_scale: float = 1.0) -> None:
+        """lang: fonemas de espeak; «es-419» = español latinoamericano (seseo: «diez» con s, no con z)."""
+        from kokoro_onnx import Kokoro
+        key = str(model_dir)
+        if key not in self._models:
+            self._models[key] = Kokoro(f"{model_dir}/kokoro-v1.0.onnx", f"{model_dir}/voices-v1.0.bin")
+        self._k, self.voice, self.lang, self.length_scale = self._models[key], voice, lang, length_scale
+
+    def synthesize(self, text: str):
+        """Texto → (audio int16 numpy, sample_rate). Frases completas, sin silencios en los bordes (como PiperTTS)."""
+        import numpy as np
+        speed = max(0.5, min(2.0, 1 / self.length_scale))
+        parts: list = []
+        sr = 24000
+        for piece in frases(clean_for_speech(text)):
+            audio, sr = self._k.create(piece, voice=self.voice, speed=speed, lang=self.lang)
+            a = (np.clip(audio, -1, 1) * 32767).astype(np.int16)
+            if parts:
+                parts.append(np.zeros(int(sr * self.SENTENCE_PAUSE), dtype=np.int16))
+            parts.append(_trim(a, sr))
+        return (np.concatenate(parts) if parts else np.zeros(0, dtype=np.int16)), sr
+
+    def speak(self, text: str) -> None:
+        import sounddevice as sd
+        audio, sr = self.synthesize(text)
+        sd.play(audio, sr)
+        sd.wait()
+
