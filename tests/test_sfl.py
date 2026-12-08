@@ -276,3 +276,16 @@ def test_corregir_nombre_en_la_misma_frase():
     assert r.estado == "CONFIRMACION"
     r = a.agent.handle("app-cn", "no, el nombre es Laura Gómez")
     assert r.estado == "CONFIRMACION" and "Laura Gómez" in r.text, r.text
+
+
+def test_cancelar_mi_reunion_filtra_por_servicio():
+    a = _agente("ACLARAR AMBIGUO")
+    for msg in ("agenda una llamada el martes a las 11 para hablar con Sofía",
+                "agenda una reunión el martes a las 4 de la tarde para ver el avance"):
+        r = a.agent.handle("app-cr", msg)
+        respuestas = {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Ana López", "PEDIR_MOTIVO": "revisar"}
+        while r.estado in respuestas:
+            r = a.agent.handle("app-cr", respuestas[r.estado])
+        assert "crear_cita" in _herramientas(a.agent.handle("app-cr", "sí"))
+    r = a.agent.handle("app-cr", "cancela mi reunión del martes")
+    assert r.estado == "CONFIRMACION" and "Reunión" in r.text, r.text

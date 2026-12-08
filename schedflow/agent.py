@@ -1300,6 +1300,12 @@ class Agent:
                     h = st["hints"]                       # «borra la cita del sábado»: sólo las de ese día/hora
                     st["citas_cache"] = [c for c in st["citas_cache"] if (not h.get("fecha") or c["fecha"] == h["fecha"])
                                          and (not h.get("hora") or c["hora"] == h["hora"])]
+                    # «cancela mi REUNIÓN del martes» con una llamada y una reunión ese día: sólo la reunión
+                    # («mi cita» es genérico: no filtra)
+                    svc = an.svc.servicio
+                    if svc and normalize(svc["nombre"]) != "cita":
+                        del_svc = [c for c in st["citas_cache"] if normalize(c.get("servicio", "")) == normalize(svc["nombre"])]
+                        st["citas_cache"] = del_svc or st["citas_cache"]
                     if not st["citas_cache"]:
                         when = self._day_label(date.fromisoformat(h["fecha"])) if h.get("fecha") else "esa hora"
                         self._fsm(st, "ABORTAR")
