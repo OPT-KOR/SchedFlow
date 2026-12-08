@@ -183,7 +183,7 @@ COMANDOS = [
     (r"(?:ponte|ponen|póndeme|pondeme|onme)\s+en\s+la\s+lista", "ponme en la lista"),
 ]
 # Un «sí» suelto es tan corto que Whisper a veces lo escribe en inglés («See ya.», «See you.»): confirmar sería imposible.
-SI_SUELTO = re.compile(r"^(?:see\s*(?:ya|you)|si|sí|c|sea|xi|yes)\W*$", re.I)
+SI_SUELTO = re.compile(r"^(?:see\s*(?:ya|you)|si|sí|sir|c|sea|xi|yes)\W*$", re.I)
 FIN = [(r"\bconfír(?:enlo|elo|anlo)\b", "confírmalo")]
 # Frases que Whisper «oye» en ruido o silencio (aprendidas de subtítulos de video); nadie se las dice a una agenda.
 ALUCINACIONES = re.compile(r"^(?:¡?suscr[ií]bete!?|gracias por (?:ver|su atenci[oó]n)[^.!?]*|subt[ií]tulos .*|"

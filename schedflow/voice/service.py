@@ -85,11 +85,14 @@ class VoiceService:
         if sid in self._sessions:
             self._sessions[sid].estado = estado or "INICIO"
 
-    def transcribe(self, wav: bytes) -> str:
-        return self.stt.transcribe(wav_to_float(wav), extra_prompt=self.wake.whisper_prompt())
+    def transcribe(self, wav: bytes, estado: str = "INICIO") -> str:
+        extra = self.wake.whisper_prompt()
+        if estado == "CONFIRMACION":       # lo esperable es un «sí»/«no»: sin pista, un «sí» corto sale «See ya.»/«Sir.»
+            extra += " ¿Lo confirmo? Sí, confírmalo. No, déjalo así."
+        return self.stt.transcribe(wav_to_float(wav), extra_prompt=extra)
 
     def listen(self, sid: str, wav: bytes, mode: str = "despertar", speaking: str = "") -> dict:
-        heard = self.transcribe(wav)
+        heard = self.transcribe(wav, self._session(sid).estado)
         return self.handle_heard(sid, heard, mode, speaking)
 
     def handle_heard(self, sid: str, heard: str, mode: str = "despertar", speaking: str = "") -> dict:
