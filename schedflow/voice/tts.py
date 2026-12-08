@@ -1,12 +1,12 @@
 """Texto → voz local. pyttsx3 (usa voces del sistema) o Piper (neuronal, offline). NO PROBADO aquí (sin audio)."""
 from __future__ import annotations
 
-import re
+import os
 import shutil
 import subprocess
 import tempfile
 
-from .habla import para_hablar
+from .habla import frases, para_hablar
 
 
 def clean_for_speech(text: str) -> str:
@@ -14,19 +14,21 @@ def clean_for_speech(text: str) -> str:
     return para_hablar(text)
 
 
-def split_for_tts(text: str, limit: int = 220) -> list[str]:
-    """Parte el texto en trozos ≤ `limit`: primero por frases/renglones, luego por comas y, si hace falta, por palabras."""
-    out: list[str] = []
-    for sent in re.split(r"(?<=[.!?…:;])\s+|\n+", text):
-        sent = sent.strip()
-        while len(sent) > limit:
-            cut = max(sent.rfind(", ", 0, limit), sent.rfind(" ", 0, limit))
-            cut = cut if cut > limit // 3 else limit
-            out.append(sent[:cut].strip(" ,"))
-            sent = sent[cut:].strip(" ,")
-        if sent:
-            out.append(sent)
-    return out
+def _env_float(name: str) -> float | None:
+    try:
+        return float(os.environ[name])
+    except (KeyError, ValueError):
+        return None
+
+
+def _trim(audio, sr: int, keep: float = 0.03, thr: int = 300):
+    """Quita el silencio de los bordes de una frase (deja `keep` s) para que las pausas las decida `SENTENCE_PAUSE`."""
+    import numpy as np
+    loud = np.flatnonzero(np.abs(audio.astype(np.int32)) > thr)
+    if loud.size == 0:
+        return audio[:0]
+    pad = int(sr * keep)
+    return audio[max(0, loud[0] - pad):loud[-1] + 1 + pad]
 
 
 class Pyttsx3TTS:  # pragma: no cover
@@ -50,8 +52,15 @@ class PiperTTS:  # pragma: no cover
     Usa el paquete `piper-tts` (Windows/Linux/macOS) y reproduce con sounddevice; si el paquete no está,
     cae al binario `piper` + reproductor del sistema."""
 
-    def __init__(self, model_path: str, binary: str = "piper", length_scale: float = 1.0) -> None:
+    SENTENCE_PAUSE = 0.22                            # s entre frases (antes 0.12 s entre CADA pedazo, incluso a media frase)
+
+    def __init__(self, model_path: str, binary: str = "piper", length_scale: float = 1.0,
+                 noise_scale: float | None = None, noise_w_scale: float | None = None) -> None:
+        """noise_scale (expresividad) y noise_w_scale (variación del ritmo): None = los del modelo. Se pueden fijar con
+        JARVIS_TTS_NOISE / JARVIS_TTS_NOISE_W para probar voces más «vivas» sin tocar código."""
         self.model, self.binary, self.length_scale = model_path, binary, length_scale
+        self.noise_scale = noise_scale if noise_scale is not None else _env_float("JARVIS_TTS_NOISE")
+        self.noise_w_scale = noise_w_scale if noise_w_scale is not None else _env_float("JARVIS_TTS_NOISE_W")
         try:
             from piper import PiperVoice
             self._voice = PiperVoice.load(model_path)
@@ -76,17 +85,25 @@ class PiperTTS:  # pragma: no cover
     def synthesize(self, text: str):
         """Texto → (audio int16 numpy, sample_rate).
 
-        Se sintetiza por trozos (frases de ≤ 220 caracteres): un texto muy largo de una sola vez agota la memoria
-        de onnxruntime («Failed to allocate memory… ConvTranspose»)."""
+        Para que no suene «a pedazos»:
+        - Se le pasan a Piper frases COMPLETAS (agrupadas por `habla.frases`); antes se cortaba también en «:» y «;»
+          y cada pedazo arrancaba la entonación desde cero.
+        - Se recorta el silencio que Piper deja al inicio/fin de cada frase y sólo se pone una pausa natural entre
+          frases (`SENTENCE_PAUSE`), nunca a media frase.
+        - Se sigue sintetizando por trozos acotados: un texto muy largo de una sola vez agota la memoria de
+          onnxruntime («Failed to allocate memory… ConvTranspose»)."""
         import numpy as np
         from piper import SynthesisConfig
-        cfg, sr = SynthesisConfig(length_scale=self.length_scale), self._voice.config.sample_rate
-        pause = np.zeros(int(sr * 0.12), dtype=np.int16)
+        cfg = SynthesisConfig(length_scale=self.length_scale, noise_scale=self.noise_scale,
+                              noise_w_scale=self.noise_w_scale)
+        sr = self._voice.config.sample_rate
+        pause = np.zeros(int(sr * self.SENTENCE_PAUSE), dtype=np.int16)
         parts: list = []
-        for piece in split_for_tts(clean_for_speech(text)):
+        for piece in frases(clean_for_speech(text)):
             for c in self._voice.synthesize(piece, cfg):
-                parts.append(c.audio_int16_array)
-            parts.append(pause)
+                if parts:
+                    parts.append(pause)
+                parts.append(_trim(c.audio_int16_array, sr))
         return (np.concatenate(parts) if parts else np.zeros(0, dtype=np.int16)), sr
 
     def speak(self, text: str) -> None:
