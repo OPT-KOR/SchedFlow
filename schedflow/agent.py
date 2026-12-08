@@ -2016,6 +2016,14 @@ class Agent:
                 nums.append(NUM_WORDS[w])
         if nums:
             return nums
+        # «la dos» cuando los números son #20, #21…: es la posición en la lista de pendientes que se le mostró
+        pend = [t["id"] for t in ts if t.get("estado") != "DONE"]
+        pos = [int(next(g for g in m.groups() if g)) for m in TASK_NUM_RE.finditer(an.norm)]
+        pos += [NUM_WORDS[w] for i, w in enumerate(words) if w in NUM_WORDS and i
+                and words[i - 1] in ("tarea", "la", "el", "numero", "pendiente")]
+        pos = [n for n in dict.fromkeys(pos) if 1 <= n <= len(pend)]
+        if pos:
+            return [pend[n - 1] for n in pos]
         req = {w for w in words if len(w) > 2 and w not in _TITLE_STOP and not re.fullmatch(_DEL, w)}
         scored = []
         for t in ts:

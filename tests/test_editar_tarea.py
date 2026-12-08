@@ -78,3 +78,12 @@ def test_logged_pc_phrases():
     assert talk(app, "¿me puedes abrir Spotify?", sid=OWNER).text == "Listo, abrí Spotify."
     assert talk(app, "abre exploradores archivos.", sid=OWNER).text == "Listo, abrí el explorador de archivos."
     assert talk(app, "puedes ver lo que estoy sujetando.", sid=OWNER).accion == "ver"
+
+
+def test_la_dos_es_la_segunda_pendiente_cuando_los_numeros_son_altos():
+    app = mk()
+    for t in ("viejo uno", "viejo dos", "resumen", "barrer", "comprar pan"):
+        talk(app, f"/tarea {t}", sid=OWNER)
+    app.tasks.eliminar([1, 2])
+    r = talk(app, "marca la dos como hecha", sid=OWNER)          # en pantalla: #3 resumen, #4 barrer, #5 comprar pan
+    assert r.text == "✅ Marqué como hecha: «barrer».", r.text
