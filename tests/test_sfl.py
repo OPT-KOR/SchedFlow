@@ -252,3 +252,9 @@ def test_hora_de_hoy_que_ya_paso_se_avisa_de_inmediato():
 def test_buenas_noches_se_contesta_igual():
     a = _agente("ACLARAR AMBIGUO")
     assert a.agent.handle("app-bn", "buenas noches").text.startswith("¡Buenas noches!")
+
+
+def test_orden_que_omite_hoy_hereda_la_fecha_dicha():
+    a = _agente("AGENDAR CITA HORA 03:00")               # Qwen real omitió «hoy»; NOW = 10:00
+    r = a.agent.handle("app-hoy", "agenda una cita para hoy a las tres de la mañana")
+    assert r.text.startswith("Esa hora de hoy ya pasó."), r.text

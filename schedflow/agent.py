@@ -744,8 +744,16 @@ class Agent:
             return self._command(st, orden)
         an2 = self._analyze(orden, st)
         an2.original = an.text          # la orden SFL resume; el motivo («para ver el avance…») sigue en la frase
-        if not an2.svc.servicio and an.svc.servicio:  # «agenda una cita…» y el LLM omitió SERVICIO: no se pregunta otra vez
+        # La orden SFL resume y a veces omite datos que el usuario SÍ dijo («hoy», «cita», el correo…):
+        # lo que falte en la orden se toma de la frase original (el AFD/transductor lo había entendido).
+        if not an2.svc.servicio and an.svc.servicio:
             an2.svc = an.svc
+        for campo in ("dates", "times", "parte_dia"):      # «tres de la mañana» → la orden dice «03:00» y se infería 3 pm
+            if getattr(an.trans, campo):
+                setattr(an2.trans, campo, getattr(an.trans, campo))
+        for campo in ("resource", "rec", "emails", "phones", "name"):
+            if not getattr(an2, campo) and getattr(an, campo):
+                setattr(an2, campo, getattr(an, campo))
         log["afd_orden"] = an2.afd.intent.value
         if an2.afd.intent != target:
             log["decision"] = f"RESPALDO_AFD: la orden compilada se reconoció como {an2.afd.intent.value}"
