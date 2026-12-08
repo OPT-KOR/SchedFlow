@@ -241,3 +241,14 @@ def test_preguntar_horarios_a_mitad_del_agendado_no_lo_tira():
     assert r.flujo == "agendar" and "viernes 27 de noviembre" in r.text, r.text
     r = a.agent.handle("app-mid", "a las once")
     assert r.estado != "PEDIR_SERVICIO"
+
+
+def test_hora_de_hoy_que_ya_paso_se_avisa_de_inmediato():
+    a = _agente("ACLARAR AMBIGUO")                       # NOW = lunes 23-nov 10:00
+    r = a.agent.handle("app-past", "agenda una cita para hoy a las tres de la mañana")
+    assert r.text.startswith("Esa hora de hoy ya pasó."), r.text
+
+
+def test_buenas_noches_se_contesta_igual():
+    a = _agente("ACLARAR AMBIGUO")
+    assert a.agent.handle("app-bn", "buenas noches").text.startswith("¡Buenas noches!")

@@ -10,6 +10,7 @@ ERRORES = {
     "servicio_ambiguo": "Encontré varios servicios que encajan; dime cuál exactamente.",
     "servicio_desconocido": "No reconocí ese servicio.",
     "fecha_pasada": "Esa fecha ya pasó.",
+    "hora_pasada": "Esa hora de hoy ya pasó.",
     "fecha_lejana": "Esa fecha queda demasiado lejos para agendar.",
     "fecha_rango": "Necesito un día concreto, no un periodo.",
     "fecha_formato": "No pude leer la fecha.",

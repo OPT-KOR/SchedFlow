@@ -663,7 +663,9 @@ class Agent:
         if final == Intent.DESPEDIDA:
             return Reply("¡Hasta luego! Aquí estaré cuando me necesites.", intent="DESPEDIDA")
         if final == Intent.SALUDO:
-            return Reply(f"¡Hola! {self._soy()}. ¿Quieres agendar algo, revisar tu agenda o anotar una tarea?",
+            m = re.search(r"buen(?:os|as)\s+(dias|tardes|noches)", an.norm)   # se contesta el mismo saludo
+            hola = f"¡Buen{'os' if m.group(1) == 'dias' else 'as'} {m.group(1).replace('dias', 'días')}!" if m else "¡Hola!"
+            return Reply(f"{hola} {self._soy()}. ¿Quieres agendar algo, revisar tu agenda o anotar una tarea?",
                          intent="SALUDO")
         if final == Intent.AYUDA:
             return Reply(R.AYUDA, intent="AYUDA")
@@ -1070,6 +1072,10 @@ class Agent:
             tr = self._pick_time(st, an)
             if tr:
                 ok, val, err = validate_time(tr.value)
+                now = self.clock.now()
+                if ok and flow not in ("consultar_disp", "tarea") and slots.get("fecha") == now.date().isoformat() \
+                        and val <= now.strftime("%H:%M"):
+                    ok, err = False, "hora_pasada"     # «hoy a las 3 de la mañana» a las 8 pm: avisar ya, no al final
                 self._log_val(st, "hora", tr.raw, ok, err)
                 if ok:
                     setv("hora", val)
