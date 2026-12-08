@@ -559,6 +559,12 @@ class Agent:
                 self._fsm(st, "ABORTAR")
                 self._end_flow(st)
                 return Reply("Listo, dejé de lado ese proceso. ¿Algo más?")
+            # «¿qué horarios tienes libres ese día?» a mitad de un agendado: se contesta y se sigue agendando
+            if intent == Intent.CONSULTAR_DISP and flow in ("agendar", "lista_espera") and st["slots"].get("servicio_id") \
+                    and (not an.svc.servicio or an.svc.servicio["id"] == st["slots"]["servicio_id"]):
+                libre = self._libre_en_flujo(st, an)
+                if libre:
+                    return Reply(libre + "\n\n" + self._reprompt(st), intent="CONSULTAR_DISP")
             # un AFD «débil» (p. ej. sólo dijo «tareas») no basta para tirar lo que estaba haciendo
             if intent in ACTION_FLOW and ACTION_FLOW[intent] != flow and not an.afd.weak:
                 new = ACTION_FLOW[intent]
@@ -1976,6 +1982,23 @@ class Agent:
         closed = [WEEKDAY_NAMES[d] for d in range(7) if not week.get(d)]
         txt = "Nuestro horario: " + "; ".join(parts) + "."
         return txt + (f" {', '.join(closed).capitalize()}: cerrado." if closed else "")
+
+    def _libre_en_flujo(self, st: dict, an: Analysis) -> str | None:
+        """Horarios libres del día que se está agendando (o del que mencionó), sin salir del flujo."""
+        d = an.trans.dates[0].start if an.trans.dates else (
+            date.fromisoformat(st["slots"]["fecha"]) if st["slots"].get("fecha") else None)
+        if d is None:
+            return None
+        res = self.runner.call(st["sesion"], "consultar_disponibilidad",
+                               {"servicio_id": st["slots"]["servicio_id"], "fecha": d.isoformat()})
+        if not res.get("ok"):
+            return None
+        hs, dia = res["horarios"], fmt_date(d)
+        if not hs:
+            return f"El {dia} ya no tengo lugar."
+        if len(hs) > 4:
+            return f"El {dia} tengo lugar desde las {fmt_hhmm(hs[0]['hora'])}."
+        return f"El {dia} tengo libre a las {R.horarios(hs, False)}."
 
     def _complete_tasks(self, st: dict, an: Analysis) -> Reply:
         ids = self._pick_tasks(an)

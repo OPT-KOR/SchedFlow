@@ -231,3 +231,13 @@ def test_correo_no_es_motivo_y_motivo_tras_la_fecha():
     if r.estado == "PEDIR_MOTIVO":
         r = b.agent.handle("web-n", "carlos.mendoza@gmail.com")
         assert "carlos.mendoza@gmail.com" not in str(b.agent._load("web-n")["slots"].get("motivo"))
+
+
+def test_preguntar_horarios_a_mitad_del_agendado_no_lo_tira():
+    a = _agente("ACLARAR AMBIGUO")
+    r = a.agent.handle("app-mid", "agenda una reunión el viernes")
+    assert r.flujo == "agendar"
+    r = a.agent.handle("app-mid", "qué horarios tienes libres ese día")
+    assert r.flujo == "agendar" and "viernes 27 de noviembre" in r.text, r.text
+    r = a.agent.handle("app-mid", "a las once")
+    assert r.estado != "PEDIR_SERVICIO"
