@@ -202,6 +202,7 @@ class Analysis:
     afd: IntentAnalysis
     bare_number: int | None
     fixes: list[tuple[str, str]] = field(default_factory=list)   # correcciones del Corrector («vorra» → «borra»)
+    original: str | None = None   # lo que dijo el usuario cuando `text` es la orden compilada desde SFL
 
 
 # Animación que la app muestra cuando una acción SÍ se ejecutó (herramienta con ok=True en este turno)
@@ -727,6 +728,7 @@ class Agent:
             log["decision"] = "EJECUTAR"
             return self._command(st, orden)
         an2 = self._analyze(orden, st)
+        an2.original = an.text          # la orden SFL resume; el motivo («para ver el avance…») sigue en la frase
         log["afd_orden"] = an2.afd.intent.value
         if an2.afd.intent != target:
             log["decision"] = f"RESPALDO_AFD: la orden compilada se reconoció como {an2.afd.intent.value}"
@@ -2104,7 +2106,7 @@ class Agent:
             if m:
                 raw = m.group(1)
         else:
-            m = MOTIVO_RE.search(raw)
+            m = MOTIVO_RE.search(raw) or (MOTIVO_RE.search(an.original) if an.original else None)
             if not m:
                 return None
             raw = m.group(1)

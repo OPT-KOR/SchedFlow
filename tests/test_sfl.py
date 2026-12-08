@@ -180,3 +180,12 @@ def test_grafo_completo_tiene_todo_el_afd():
     assert sum(len(a["syms"]) for a in d["aristas"]) == len(sfl.DFA.delta)               # las 65 transiciones
     assert len({(n["x"], n["y"]) for n in d["nodos"]}) == len(d["nodos"])                # ningún estado encimado
     assert "__DATOS__" not in sfl_grafo.generar()
+
+
+def test_orden_sfl_no_pierde_el_motivo_dicho():
+    """Qwen resume «agéndame una reunión para ver el avance» en AGENDAR CITA SERVICIO "Reunión": el motivo sigue."""
+    a = _agente('AGENDAR CITA SERVICIO "Reunión"')
+    r = a.agent.handle("web-9", "agéndame una reunión para ver el avance del proyecto.")
+    assert r.trace["sfl"]["decision"] == "EJECUTAR"
+    assert r.estado != "PEDIR_MOTIVO"
+    assert a.agent._load("web-9")["slots"].get("motivo") == "para ver el avance del proyecto"
