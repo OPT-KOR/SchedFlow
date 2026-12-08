@@ -114,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             from .voice.tts import Pyttsx3TTS
             tts = Pyttsx3TTS()
-        VoiceSession(app.agent, WhisperSTT(os.getenv("WHISPER_MODEL", "base"), device=os.getenv("WHISPER_DEVICE", "cpu")), tts, MicRecorder()).run()
+        VoiceSession(app.agent, WhisperSTT(os.getenv("WHISPER_MODEL", "base"), device=os.getenv("WHISPER_DEVICE", "cpu"), compute_type=os.getenv("WHISPER_COMPUTE", "int8")), tts, MicRecorder()).run()
         return 0
     if args.cmd == "analizar":
         from .analysis import analyze_text

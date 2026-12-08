@@ -175,16 +175,16 @@ def _undigit(buf: list[str]) -> Iterable[str]:
 _INICIO = r"^((?:(?:oye|hey|ey)\s+)?jarvis[,.]?\s+)?"
 COMANDOS = [
     (r"(?:dora|bora|vora|borre)[,.]?(?=\s+(?:la|el|mi|las|los|todo|todas)\b)", "borra"),
-    (r"(?:ves|ve el|el|vez)\s+programa(?:\s+a)?(?=\s+(?:mi|la|el|me)\b)", "reprograma"),
-    (r"(?:te\s*peja|depeja|despej[ao]|de\s+peja)(?=\s+(?:mi|la|el|todo)\b)", "despeja"),
-    (r"(?:tendame|téndame|jéndame|jendame|agendame|ajéndame)(?=\s)", "agéndame"),
+    (r"(?:ves|ve el|el|vez|trae)\s+programa(?:\s+a)?(?=\s+(?:mi|la|el|me)\b)", "reprograma"),
+    (r"(?:te\s*peja|depeja|deteja|despej[ao]|de\s+peja)(?=\s+(?:mi|la|el|todo)\b)", "despeja"),
+    (r"(?:tendame|téndame|jéndame|jendame|géndame|gendame|agendame|ajéndame)(?=\s)", "agéndame"),
     (r"no\s+(?:te\s+)?apagar\b", "anota pagar"),
-    (r"que\s+temo\b", "qué tengo"),
-    (r"ponte\s+en\s+la\s+lista", "ponme en la lista"),
+    (r"qu[eé]\s+temo\b", "qué tengo"),
+    (r"(?:ponte|póndeme|pondeme|onme)\s+en\s+la\s+lista", "ponme en la lista"),
 ]
 FIN = [(r"\bconfír(?:enlo|elo|anlo)\b", "confírmalo")]
 # Frases que Whisper «oye» en ruido o silencio (aprendidas de subtítulos de video); nadie se las dice a una agenda.
-ALUCINACIONES = re.compile(r"^(?:¡?suscr[ií]bete!?|gracias por (?:ver|su atenci[oó]n)|subt[ií]tulos .*|"
+ALUCINACIONES = re.compile(r"^(?:¡?suscr[ií]bete!?|gracias por (?:ver|su atenci[oó]n)[^.!?]*|subt[ií]tulos .*|"
                            r"amara\.org.*|¿?cu[aá]les son las cu[aá]les son\??|\.+|música|\[música\])\W*$", re.I)
 
 
@@ -192,6 +192,9 @@ def corregir_transcripcion(text: str, prompt: str = "") -> str:
     """Arregla lo que el reconocedor confunde con frecuencia y descarta alucinaciones (devuelve "")."""
     t = text.strip()
     if not t or ALUCINACIONES.match(t):
+        return ""
+    frases = [f.strip(" ¿¡,").lower() for f in re.split(r"[.?!]+", t) if f.strip(" ¿¡,")]
+    if len(frases) >= 2 and len(set(frases)) == 1 and len(frases[0].split()) >= 2:   # bucle: «¿cuáles son mis tareas? ×2»
         return ""
     if prompt and len(t.split()) >= 6 and t.lower().strip(" .") in prompt.lower():   # eco de la pista, no habla real
         return ""
@@ -239,8 +242,9 @@ class WhisperSTT:  # pragma: no cover  (requiere el modelo)
                 if self.device != "cpu":  # en Windows CUDA puede "cargar" y fallar al usarse (falta cublas64_12.dll)
                     import numpy as np
                     list(self._model.transcribe(np.zeros(1600, dtype=np.float32), language=self.language)[0])
-            except RuntimeError:
-                self._model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
+            except RuntimeError:   # sin CUDA o sin memoria en la GPU: CPU con un modelo que ahí sí es ágil
+                cpu_model = "small" if "large" in self.model_size or "turbo" in self.model_size else self.model_size
+                self._model = WhisperModel(cpu_model, device="cpu", compute_type="int8")
         return self._model
 
     PROMPT = ("Agéndame una cita. Cancela, reprograma, borra la tarea, anota, despeja mi agenda, márcala como hecha. "

@@ -30,3 +30,10 @@ def test_no_toca_frases_correctas(frase):
                                    "Cancela, reprograma, borra la tarea, anota, despeja mi agenda"])
 def test_descarta_alucinaciones_y_eco_de_la_pista(ruido):
     assert corregir(ruido, WhisperSTT.PROMPT) == ""
+
+
+def test_bucle_repetido_es_alucinacion_pero_un_no_repetido_no():
+    assert corregir("¿Cuáles son mis tareas? ¿Cuáles son mis tareas?") == ""
+    assert corregir("Gracias por ver el video.") == ""
+    assert corregir("No, no, no.") == "No, no, no."
+    assert corregir("Géndame una reunión") == "Agéndame una reunión"

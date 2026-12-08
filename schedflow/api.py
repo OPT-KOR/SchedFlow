@@ -54,7 +54,8 @@ def _voice_service(app: App):
     from .bootstrap import ROOT
     from .voice.service import VoiceService
     from .voice.stt import WhisperSTT
-    stt = WhisperSTT(os.getenv("WHISPER_MODEL", "base"), device=os.getenv("WHISPER_DEVICE", "cpu"))
+    stt = WhisperSTT(os.getenv("WHISPER_MODEL", "base"), device=os.getenv("WHISPER_DEVICE", "cpu"),
+                     compute_type=os.getenv("WHISPER_COMPUTE", "int8"))
     piper_model = os.getenv("PIPER_MODEL", "")
     svc = VoiceService(app.agent, os.getenv("SCHEDFLOW_ASISTENTE", "Jarvis"), stt, ROOT / "voices",
                        Path(piper_model).stem if piper_model else None)
