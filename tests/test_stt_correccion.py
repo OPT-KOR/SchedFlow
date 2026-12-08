@@ -39,7 +39,7 @@ def test_bucle_repetido_es_alucinacion_pero_un_no_repetido_no():
     assert corregir("Géndame una reunión") == "Agéndame una reunión"
 
 
-@pytest.mark.parametrize("oido", ["See ya.", "See you.", "Sí.", "si", "Yes.", "Sir."])
+@pytest.mark.parametrize("oido", ["See ya.", "See you.", "Sí.", "si", "Yes.", "Sir.", "Fy."])
 def test_si_suelto_en_ingles_es_si(oido):
     assert corregir(oido) == "Sí."
 

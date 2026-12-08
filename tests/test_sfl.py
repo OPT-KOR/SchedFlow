@@ -265,3 +265,14 @@ def test_mover_una_tarea_no_se_vuelve_reprogramar_cita():
     a.agent.handle("app-tb", "/tarea llamar al banco")
     r = a.agent.handle("app-tb", "mueve la tarea de llamar al banco para el sábado")
     assert "«llamar al banco» ahora vence el sábado" in r.text, r.text
+
+
+def test_corregir_nombre_en_la_misma_frase():
+    a = _agente("ACLARAR AMBIGUO")
+    r = a.agent.handle("app-cn", "agenda una cita el jueves a las diez para revisar el avance")
+    respuestas = {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Carlos Mendoza", "PEDIR_MOTIVO": "revisar"}
+    while r.estado in respuestas:
+        r = a.agent.handle("app-cn", respuestas[r.estado])
+    assert r.estado == "CONFIRMACION"
+    r = a.agent.handle("app-cn", "no, el nombre es Laura Gómez")
+    assert r.estado == "CONFIRMACION" and "Laura Gómez" in r.text, r.text

@@ -838,6 +838,9 @@ class Agent:
                 if not self._fsm(st, "AFIRMAR"):
                     return Reply("No pude confirmar en este estado; escribe /reset para empezar de nuevo.")
                 return self._execute(st, reason="CONFIRMADO")
+            words = set(re.findall(r"[a-z0-9-]+", an.norm))
+            if intent == Intent.NEGAR and len(words) > 2 and any(words & set(k) for k in FIELD_WORDS.values()):
+                return self._correct(st, an)       # «no, el nombre es Laura»: corrige, no cancela
             if intent == Intent.NEGAR:
                 self._fsm(st, "NEGAR")
                 self._end_flow(st)
@@ -1936,6 +1939,12 @@ class Agent:
         st["pend"] = None
         if an.emails or an.phones or an.trans.dates or an.trans.times or an.svc.servicio:
             self._fill(st, an)                     # «corrige el correo, es ana@x.com»: se toma el nuevo valor
+        if "nombre" in named:                      # «no, el nombre es Laura Gómez»: el nombre nuevo ya viene en la frase
+            m = re.search(r"(?i)\bnombre\s+(?:correcto\s+)?(?:es|era|ser[ií]a|de)\s+(.+?)[.!]?$", an.text)
+            if m:
+                ok, val = validate_name(m.group(1).strip())[:2]
+                if ok:
+                    st["slots"]["nombre"] = st["mem"]["nombre"] = val
         return self._advance(st, an, ["Va, corrijo " + " y ".join(FIELD_LABEL[f] for f in named) + "."])
 
     def _info(self, st: dict, intent: Intent, an: Analysis) -> str:
