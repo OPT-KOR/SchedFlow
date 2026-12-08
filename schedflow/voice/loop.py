@@ -19,10 +19,12 @@ class VoiceSession:
         self.last_animacion: str | None = None  # «agendar», «tirar»…: la muestra la app (ver agent.animacion_de)
 
     def _asking_email(self, heard: str) -> bool:
+        # Sólo es correo dictado si suena a correo: «no, mejor déjalo así» o «anota…» no se pegan en «nomejordejaloasi»
+        h = heard.lower()
         if self.estado.endswith("CORREO"):
-            return True
+            return any(k in h for k in ("roba", "@", "punto com", "mail", "outlook", "yahoo"))
         # al reprogramar/cancelar se pide «correo o teléfono»: sólo es correo si se dictó una arroba
-        return self.estado.endswith("IDENTIFICADOR") and "roba" in heard.lower()
+        return self.estado.endswith("IDENTIFICADOR") and "roba" in h
 
     def turn_text(self, heard: str) -> tuple[str, bool]:
         """Procesa lo escuchado. Devuelve (respuesta, ¿terminar?)."""

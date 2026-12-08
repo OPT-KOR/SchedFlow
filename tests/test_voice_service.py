@@ -127,3 +127,11 @@ def test_titulo_de_tarea_sin_para_colgando():
     app = mk()
     r = app.agent.handle("tt1", "anota pagar la luz para el viernes")
     assert "«pagar la luz»" in r.text
+
+
+def test_esperando_correo_un_no_cancela_y_no_se_pega_como_correo():
+    _, s = svc()
+    r = s.handle_heard("v10", "Jarvis, quiero un corte mañana a las 11 de la mañana", "despertar")
+    assert r["estado"] == "PEDIR_CORREO"
+    r = s.handle_heard("v10", "No, mejor déjalo así.", "conversacion")
+    assert r["correo"] is None and r["estado"] == "INICIO" and "correo" not in r["respuesta"].lower()
