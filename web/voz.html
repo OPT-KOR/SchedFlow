@@ -73,6 +73,130 @@
   .note { font-size: 12px; color: var(--muted); }
   a { color: #8fb0ff; }
   @media (prefers-reduced-motion: reduce) { aside { transition: none; } }
+
+  /* ===================== animaciones de acción (robot) — sólo cuando una acción SÍ se ejecutó ===================== */
+  #anim { --eo: cubic-bezier(0.23, 1, 0.32, 1); --eio: cubic-bezier(0.77, 0, 0.175, 1);
+    --up: cubic-bezier(0.33, 0.66, 0.66, 1); --down: cubic-bezier(0.33, 0, 0.67, 0.33);   /* subir frena · caer acelera */
+    position: fixed; left: 50%; top: 50%; width: min(400px, 90vw); z-index: 3; pointer-events: none;
+    padding: 14px 18px 14px; border-radius: 22px; background: rgba(10,16,34,.8); backdrop-filter: blur(10px);
+    border: 1px solid rgba(79,125,255,.35); box-shadow: 0 20px 60px rgba(0,0,0,.45), 0 0 40px rgba(79,125,255,.18);
+    opacity: 0; transform: translate(-50%, -62%) scale(.96);
+    transition: opacity .25s var(--eo), transform .25s var(--eo); }
+  #anim.on { opacity: 1; transform: translate(-50%, -62%) scale(1); }
+  #anim svg { width: 100%; height: auto; display: block; overflow: visible; }
+  #anim .cap { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  #anim .lbl { font-size: 14px; color: var(--ink); white-space: nowrap; min-width: 9.5em; }
+  #anim .lbl.ok { color: var(--accent2); }
+  #anim .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(120,150,255,.16); overflow: hidden; }
+  #anim .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transform: scaleX(0); transform-origin: left; animation: an-bar 2.2s linear forwards; }
+  @keyframes an-bar { to { transform: scaleX(1); } }
+
+  /* el robot (común a todas las escenas) */
+  #anim .fb { transform-box: fill-box; transform-origin: center; }
+  #anim .rb { animation: an-bob .6s ease-in-out infinite alternate; }
+  @keyframes an-bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+  #anim .eyes { transform-box: fill-box; transform-origin: center; animation: an-blink 2.4s linear both; }
+  @keyframes an-blink { 0%, 44%, 52%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
+  #anim .bulb { animation: an-bulb .8s ease-in-out infinite; }
+  @keyframes an-bulb { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  #anim .arm { transform-box: fill-box; transform-origin: 4px 8px; }          /* = el hombro (104, 122) */
+  #anim .sp { animation: an-spark 2.4s var(--eo) both; }
+  @keyframes an-spark { 0%, 58% { transform: scale(0); opacity: 0; } 68% { transform: scale(1.15); opacity: 1; }
+    82%, 100% { transform: scale(0); opacity: 0; } }
+
+  /* agendar: el robot lanza un papelito que vuela en arco y se pega en el calendario */
+  .k-agendar .arm, .k-reprogramar .arm, .k-cancelar .arm { animation: an-point 2.4s var(--eio) both; }
+  @keyframes an-point { 0% { transform: rotate(0); } 14%, 42% { transform: rotate(-28deg); } 60%, 100% { transform: rotate(0); } }
+  .k-agendar .nx { animation: an-ag-x 2.4s var(--eio) both; }
+  @keyframes an-ag-x { 0%, 14% { transform: translateX(152px); } 52%, 100% { transform: translateX(284px); } }
+  .k-agendar .ny { animation: an-ag-y 2.4s both; }
+  @keyframes an-ag-y { 0% { transform: translateY(118px); animation-timing-function: var(--eo); }
+    14% { transform: translateY(98px); animation-timing-function: var(--up); }
+    33% { transform: translateY(60px); animation-timing-function: var(--down); } 52%, 100% { transform: translateY(123px); } }
+  .k-agendar .nr, .k-reprogramar .nr { animation: an-land 2.4s var(--eo) both; }
+  @keyframes an-land { 0%, 14% { transform: rotate(-8deg); } 34% { transform: rotate(10deg) scale(1.06); }
+    52% { transform: rotate(0) scale(1.2, .8); } 60% { transform: scale(.94, 1.06); } 68%, 100% { transform: none; } }
+  .k-agendar .pin { animation: an-pop 2.4s var(--eo) both; }
+  @keyframes an-pop { 0%, 54% { transform: scale(.4); opacity: 0; } 62% { transform: scale(1.25); opacity: 1; }
+    70%, 100% { transform: scale(1); opacity: 1; } }
+
+  /* reprogramar: el papelito se despega de un día y vuela a otro */
+  .k-reprogramar .nx { animation: an-re-x 2.4s var(--eio) both; }
+  @keyframes an-re-x { 0%, 16% { transform: translateX(220px); } 52%, 100% { transform: translateX(316px); } }
+  .k-reprogramar .ny { animation: an-re-y 2.4s both; }
+  @keyframes an-re-y { 0%, 16% { transform: translateY(93px); animation-timing-function: var(--up); }
+    33% { transform: translateY(62px); animation-timing-function: var(--down); } 52%, 100% { transform: translateY(153px); } }
+  .k-reprogramar .ghost { animation: an-ghost 2.4s ease both; }
+  @keyframes an-ghost { 0%, 18% { opacity: 0; } 34%, 100% { opacity: .7; } }
+
+  /* cancelar: tacha el papelito con una X y se cae */
+  .k-cancelar .x1 { stroke-dasharray: 26; animation: an-x1 2.4s var(--eo) both; }
+  .k-cancelar .x2 { stroke-dasharray: 26; animation: an-x2 2.4s var(--eo) both; }
+  @keyframes an-x1 { 0%, 16% { stroke-dashoffset: 26; } 30%, 100% { stroke-dashoffset: 0; } }
+  @keyframes an-x2 { 0%, 30% { stroke-dashoffset: 26; } 44%, 100% { stroke-dashoffset: 0; } }
+  .k-cancelar .fall { animation: an-fall 2.4s both; }
+  @keyframes an-fall { 0%, 54% { transform: none; opacity: 1; animation-timing-function: var(--eo); }
+    60% { transform: translate(2px, -6px) rotate(-6deg); opacity: 1; animation-timing-function: var(--down); }
+    84%, 100% { transform: translate(16px, 62px) rotate(32deg); opacity: 0; } }
+  .k-cancelar .puff { animation: an-puff 2.4s var(--eo) both; }
+  @keyframes an-puff { 0%, 60% { transform: scale(.3); opacity: 0; } 70% { opacity: .8; } 88%, 100% { transform: scale(1.4); opacity: 0; } }
+
+  /* anotar: el robot escribe con un lápiz; los renglones aparecen uno tras otro */
+  .k-anotar .arm { animation: an-write 2.4s ease-in-out both; }
+  @keyframes an-write { 0% { transform: rotate(0); } 8% { transform: rotate(-30deg); } 12% { transform: rotate(-24deg); }
+    16% { transform: rotate(-29deg); } 22% { transform: rotate(-21deg); } 28% { transform: rotate(-26deg); }
+    34% { transform: rotate(-18deg); } 40% { transform: rotate(-23deg); } 46% { transform: rotate(-14deg); }
+    52% { transform: rotate(-19deg); } 58% { transform: rotate(-10deg); } 64% { transform: rotate(-15deg); }
+    70% { transform: rotate(-8deg); } 80%, 100% { transform: rotate(0); } }
+  .k-anotar .ln { transform-box: fill-box; transform-origin: left; animation: an-line 2.4s var(--eo) both; }
+  .k-anotar .ln:nth-of-type(1) { animation-name: an-l1; } .k-anotar .ln:nth-of-type(2) { animation-name: an-l2; }
+  .k-anotar .ln:nth-of-type(3) { animation-name: an-l3; } .k-anotar .ln:nth-of-type(4) { animation-name: an-l4; }
+  .k-anotar .ln:nth-of-type(5) { animation-name: an-l5; }
+  @keyframes an-l1 { 0%, 10% { transform: scaleX(0); } 20%, 100% { transform: scaleX(1); } }
+  @keyframes an-l2 { 0%, 22% { transform: scaleX(0); } 32%, 100% { transform: scaleX(1); } }
+  @keyframes an-l3 { 0%, 34% { transform: scaleX(0); } 44%, 100% { transform: scaleX(1); } }
+  @keyframes an-l4 { 0%, 46% { transform: scaleX(0); } 56%, 100% { transform: scaleX(1); } }
+  @keyframes an-l5 { 0%, 58% { transform: scaleX(0); } 68%, 100% { transform: scaleX(1); } }
+  .k-anotar .stamp, .k-palomear .stamp { animation: an-stamp 2.4s var(--eo) both; }
+  @keyframes an-stamp { 0%, 72% { transform: scale(.4) rotate(-20deg); opacity: 0; } 80% { transform: scale(1.2) rotate(6deg); opacity: 1; }
+    88%, 100% { transform: none; opacity: 1; } }
+
+  /* tirar: arruga la hoja, la lanza en arco y cae en el bote (la tapa se abre y rebota) */
+  .k-tirar .arm { animation: an-grab 2.4s var(--eio) both; }
+  @keyframes an-grab { 0% { transform: rotate(0); } 10%, 30% { transform: rotate(-12deg); } 38% { transform: rotate(-34deg); }
+    52%, 100% { transform: rotate(0); } }
+  .k-tirar .sheet { animation: an-crumple 2.4s var(--eo) both; }
+  @keyframes an-crumple { 0%, 12% { transform: none; opacity: 1; } 20% { transform: scale(.82, .9) rotate(-6deg); }
+    28% { transform: scale(.5) rotate(12deg); opacity: 1; } 34%, 100% { transform: scale(.2) rotate(30deg); opacity: 0; } }
+  .k-tirar .bx { animation: an-b-x 2.4s both; }
+  @keyframes an-b-x { 0%, 34% { transform: translateX(198px); animation-timing-function: cubic-bezier(.3, .2, .6, 1); }
+    62%, 100% { transform: translateX(300px); } }
+  .k-tirar .by { animation: an-b-y 2.4s both; }
+  @keyframes an-b-y { 0%, 34% { transform: translateY(120px); animation-timing-function: var(--up); }
+    47% { transform: translateY(58px); animation-timing-function: var(--down); } 62%, 100% { transform: translateY(132px); } }
+  .k-tirar .bs { animation: an-ball 2.4s both; }
+  @keyframes an-ball { 0%, 28% { transform: scale(.3); opacity: 0; } 36% { transform: scale(1.12); opacity: 1; }
+    40% { transform: scale(1) rotate(0); opacity: 1; } 61% { transform: rotate(320deg); opacity: 1; }
+    63%, 100% { transform: rotate(340deg) scale(.6); opacity: 0; } }
+  .k-tirar .lid { transform-box: fill-box; transform-origin: 0 100%; animation: an-lid 2.4s both; }
+  @keyframes an-lid { 0%, 34% { transform: rotate(0); animation-timing-function: var(--eo); }
+    44%, 62% { transform: rotate(-70deg); animation-timing-function: var(--down); } 70% { transform: rotate(8deg); }
+    76% { transform: rotate(-4deg); } 82%, 100% { transform: rotate(0); } }
+  .k-tirar .bin { transform-box: fill-box; transform-origin: 50% 100%; animation: an-wob 2.4s ease-in-out both; }
+  @keyframes an-wob { 0%, 62% { transform: rotate(0); } 67% { transform: rotate(5deg); } 72% { transform: rotate(-4deg); }
+    77% { transform: rotate(2deg); } 82%, 100% { transform: rotate(0); } }
+
+  /* palomear: una palomita grande se dibuja sobre la hoja; el robot levanta el brazo */
+  .k-palomear .arm { animation: an-cheer 2.4s var(--eio) both; }
+  @keyframes an-cheer { 0%, 8% { transform: rotate(0); } 24%, 66% { transform: rotate(-58deg); } 84%, 100% { transform: rotate(0); } }
+  .k-palomear .tick { stroke-dasharray: 70; animation: an-tick 2.4s var(--eo) both; }
+  @keyframes an-tick { 0%, 20% { stroke-dashoffset: 70; } 48%, 100% { stroke-dashoffset: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {         /* sin desplazamientos: se muestra la escena ya terminada */
+    #anim .sc * { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+    #anim, #anim.on { transform: translate(-50%, -62%); transition: opacity .2s ease; }
+  }
 </style>
 </head>
 <body>
@@ -93,6 +217,8 @@
   <div class="line" id="bot"></div>
   <div id="hint"></div>
 </div>
+
+<div id="anim" aria-hidden="true"></div>
 
 <form id="f" autocomplete="off">
   <input id="t" maxlength="500" placeholder="…o escríbele a Jarvis" aria-label="Mensaje">
@@ -223,6 +349,90 @@ function toWav16k(chunks) {
   return buf;
 }
 
+// ======================================================================= animaciones de acción
+// El servidor dice qué acción SÍ se ejecutó («agendar», «cancelar», «anotar», «tirar», «reprogramar», «palomear»):
+// se muestra una escena con el robot y una barra de carga mientras Jarvis lo dice. No bloquea nada (pointer-events: none).
+const ROBOT = (mano = "") => `
+  <ellipse cx="78" cy="190" rx="38" ry="6" fill="rgba(0,0,0,.35)"/>
+  <g class="rb">
+    <line x1="78" y1="44" x2="78" y2="58" stroke="#9fb4ff" stroke-width="3" stroke-linecap="round"/>
+    <circle class="bulb" cx="78" cy="41" r="5" fill="#22d3ee"/>
+    <rect x="46" y="58" width="64" height="48" rx="14" fill="#eef3ff" stroke="#9fb4ff" stroke-width="2"/>
+    <rect x="54" y="68" width="48" height="26" rx="10" fill="#14204a"/>
+    <g class="eyes"><rect x="63" y="75" width="9" height="12" rx="4.5" fill="#22d3ee"/>
+      <rect x="84" y="75" width="9" height="12" rx="4.5" fill="#22d3ee"/></g>
+    <rect x="40" y="116" width="12" height="36" rx="6" fill="#c9d6fb" stroke="#9fb4ff" stroke-width="1.5"/>
+    <rect x="52" y="108" width="52" height="58" rx="14" fill="#dbe6ff" stroke="#9fb4ff" stroke-width="2"/>
+    <circle cx="78" cy="132" r="7" fill="#4f7dff"/><circle cx="78" cy="132" r="3" fill="#bcd0ff"/>
+    <rect x="57" y="166" width="15" height="20" rx="6" fill="#b9c8f5"/><rect x="84" y="166" width="15" height="20" rx="6" fill="#b9c8f5"/>
+    <g class="arm"><rect x="100" y="116" width="40" height="12" rx="6" fill="#c9d6fb" stroke="#9fb4ff" stroke-width="1.5"/>
+      <circle cx="142" cy="122" r="8" fill="#eef3ff" stroke="#9fb4ff" stroke-width="2"/>${mano}</g>
+  </g>`;
+const NOTA = `<rect x="-12" y="-11" width="24" height="22" rx="3" fill="#ffd34d"/><path d="M6 11 L12 5 V11Z" fill="#e5b52e"/>
+  <rect x="-7" y="-5" width="12" height="2.5" rx="1" fill="#b88a12"/><rect x="-7" y="0" width="9" height="2.5" rx="1" fill="#b88a12"/>`;
+const CELDAS = [0, 1, 2].flatMap((r) => [0, 1, 2, 3].map((c) =>
+  `<rect x="${206 + c * 32}" y="${80 + r * 30}" width="28" height="26" rx="5" fill="#e3eaff"/>`)).join("");
+const CALENDARIO = `
+  <rect x="196" y="46" width="140" height="130" rx="12" fill="#f4f7ff" stroke="#9fb4ff" stroke-width="2"/>
+  <path d="M196 58a12 12 0 0 1 12-12h116a12 12 0 0 1 12 12v14H196Z" fill="#4f7dff"/>
+  <rect x="222" y="38" width="6" height="16" rx="3" fill="#9fb4ff"/><rect x="304" y="38" width="6" height="16" rx="3" fill="#9fb4ff"/>
+  ${CELDAS}`;
+const BRILLO = (x, y) => `<g transform="translate(${x} ${y})"><path class="sp fb" fill="#ffd34d"
+  d="M0-7L1.8-1.8L7 0L1.8 1.8L0 7L-1.8 1.8L-7 0L-1.8-1.8Z"/></g>`;
+const HOJA = (renglones) => `
+  <rect x="160" y="70" width="78" height="100" rx="7" fill="#f8faff" stroke="#9fb4ff" stroke-width="2"/>
+  <rect x="160" y="70" width="78" height="14" rx="7" fill="#c9d6fb"/>
+  <g>${[52, 44, 56, 36, 48].map((w, i) => `<rect class="ln" x="170" y="${98 + i * 13}" width="${w}" height="4" rx="2"
+    fill="#7f9bff"/>`).join("")}</g>${renglones || ""}`;
+const LAPIZ = `<g transform="translate(142 122) rotate(35)"><rect x="0" y="-3" width="30" height="6" rx="1" fill="#ffd34d"/>
+  <path d="M30-3L38 0L30 3Z" fill="#f2c9a0"/><path d="M35.6-1L38 0L35.6 1Z" fill="#333"/>
+  <rect x="-5" y="-3" width="6" height="6" rx="1.5" fill="#f28b82"/></g>`;
+const SELLO = (x, y) => `<g transform="translate(${x} ${y})"><g class="stamp fb"><circle r="13" fill="#34d399"/>
+  <path d="M-6 0.5L-1.5 5L6.5-4.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g></g>`;
+
+const ESCENAS = {
+  agendar: { txt: "Agendando cita…", fin: "Cita agendada", svg: () => `${CALENDARIO}${ROBOT()}
+    <g class="pin fb"><circle cx="284" cy="111" r="4.5" fill="#f04438"/><circle cx="283" cy="110" r="1.5" fill="#ffb4ab"/></g>
+    <g class="nx"><g class="ny"><g class="nr fb">${NOTA}</g></g></g>
+    ${BRILLO(262, 104)}${BRILLO(308, 110)}${BRILLO(298, 146)}` },
+  reprogramar: { txt: "Moviendo la cita…", fin: "Cita reprogramada", svg: () => `${CALENDARIO}${ROBOT()}
+    <rect class="ghost" x="208" y="82" width="24" height="22" rx="3" fill="none" stroke="#9fb4ff" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <g class="nx"><g class="ny"><g class="nr fb">${NOTA}</g></g></g>
+    ${BRILLO(296, 134)}${BRILLO(334, 146)}${BRILLO(318, 176)}` },
+  cancelar: { txt: "Cancelando cita…", fin: "Cita cancelada", svg: () => `${CALENDARIO}${ROBOT()}
+    <circle class="puff fb" cx="276" cy="130" r="6" fill="#c9d6fb"/><circle class="puff fb" cx="292" cy="126" r="5" fill="#c9d6fb"/>
+    <g transform="translate(284 123)"><g class="fall fb">${NOTA}
+      <path class="x1" d="M-9-8L9 8" stroke="#f04438" stroke-width="3.5" stroke-linecap="round"/>
+      <path class="x2" d="M9-8L-9 8" stroke="#f04438" stroke-width="3.5" stroke-linecap="round"/></g></g>` },
+  anotar: { txt: "Anotando la tarea…", fin: "Tarea anotada", svg: () => `${HOJA()}${ROBOT(LAPIZ)}${SELLO(236, 80)}` },
+  palomear: { txt: "Marcando como hecha…", fin: "Tarea hecha", svg: () => `${HOJA()}${ROBOT()}
+    <path class="tick" d="M176 122L192 138L226 100" fill="none" stroke="#34d399" stroke-width="8" stroke-linecap="round"
+      stroke-linejoin="round"/>${BRILLO(232, 92)}${BRILLO(246, 128)}${BRILLO(170, 150)}` },
+  tirar: { txt: "Borrando la tarea…", fin: "Tarea borrada", svg: () => `${ROBOT()}
+    <g class="sheet fb">${HOJA()}</g>
+    <g class="bin"><path d="M282 128H326L320 180H288Z" fill="#5b6b95" stroke="#9fb4ff" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M296 138V170M304 138V170M312 138V170" stroke="#3d4a6e" stroke-width="3" stroke-linecap="round"/></g>
+    <g class="lid"><rect x="278" y="121" width="52" height="7" rx="3.5" fill="#7d8db3" stroke="#9fb4ff" stroke-width="1.5"/>
+      <rect x="298" y="116" width="12" height="6" rx="3" fill="#7d8db3"/></g>
+    <g class="bx"><g class="by"><g class="bs fb"><circle r="13" fill="#f4f7ff" stroke="#9fb4ff" stroke-width="2"/>
+      <path d="M-8-3L-2 1L3-6M-4 7L1 2L8 5M2-11L4-4" fill="none" stroke="#9fb4ff" stroke-width="1.5" stroke-linecap="round"/>
+    </g></g></g>` },
+};
+
+function playAnim(kind) {
+  const sc = ESCENAS[kind], el = $("anim");
+  if (!sc) return;
+  clearTimeout(S.animDone); clearTimeout(S.animHide); clearTimeout(S.animClear);
+  el.classList.remove("on");
+  el.innerHTML = `<svg class="sc k-${kind}" viewBox="0 0 360 200" role="img">${sc.svg()}</svg>
+    <div class="cap"><span class="lbl">${sc.txt}</span><div class="bar"><i></i></div></div>`;
+  void el.offsetWidth;                                   // reinicia la transición de entrada
+  el.classList.add("on");
+  S.animDone = setTimeout(() => { const l = el.querySelector(".lbl"); l.textContent = "✓ " + sc.fin; l.classList.add("ok"); }, 2250);
+  S.animHide = setTimeout(() => el.classList.remove("on"), 3600);
+  S.animClear = setTimeout(() => { el.innerHTML = ""; }, 3900);
+}
+
 // ======================================================================= conversación
 async function sendUtterance(chunks) {
   if (S.busy) return;
@@ -245,7 +455,7 @@ async function sendUtterance(chunks) {
     if (wasSpeaking) stopSpeaking();
     let say = applyAction(d.accion, d.respuesta);
     if (d.accion === "ver") { show(d.oido, say); say = await look(); }
-    show(d.oido, say); askTyping(d.estado);
+    show(d.oido, say); askTyping(d.estado); if (d.animacion) playAnim(d.animacion);
     S.busy = false;
     await speak(say, d.terminar ? 0 : 12000);
   } catch (e) {
@@ -270,7 +480,7 @@ async function sendText(text) {
     if (!r.ok) throw new Error(d.detail || r.status);
     let say = applyAction(d.accion, d.texto);
     if (d.accion === "ver") { show(undefined, say); say = await look(); }
-    show(undefined, say); askTyping(d.estado); await speak(say, 12000);
+    show(undefined, say); askTyping(d.estado); if (d.animacion) playAnim(d.animacion); await speak(say, 12000);
   } catch (e) { show(undefined, "Error: " + e.message); setPhase("idle"); }
 }
 

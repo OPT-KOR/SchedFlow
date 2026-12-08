@@ -1,7 +1,7 @@
 """Conversación hablada: micrófono → Whisper → agente (autómatas) → TTS. El agente es el mismo que el del chat."""
 from __future__ import annotations
 
-from ..agent import Agent
+from ..agent import Agent, animacion_de
 from ..automata.nfa_dfa import KeywordMatcher
 from .stt import normalize_spoken, normalize_spoken_email
 
@@ -16,6 +16,7 @@ class VoiceSession:
         self.estado = "INICIO"   # lo que el agente pidió en el turno anterior (p. ej. PEDIR_CORREO)
         self._last_email: str | None = None
         self.last_accion: str | None = None   # «cambiar_voz»… la ejecuta la app de escritorio
+        self.last_animacion: str | None = None  # «agendar», «tirar»…: la muestra la app (ver agent.animacion_de)
 
     def _asking_email(self, heard: str) -> bool:
         if self.estado.endswith("CORREO"):
@@ -25,7 +26,7 @@ class VoiceSession:
 
     def turn_text(self, heard: str) -> tuple[str, bool]:
         """Procesa lo escuchado. Devuelve (respuesta, ¿terminar?)."""
-        self.last_accion = None
+        self.last_accion = self.last_animacion = None
         if not heard.strip():
             return "No te escuché bien, ¿puedes repetirlo?", False
         if "SALIR" in _EXIT.scan(normalize_spoken(heard)) and len(heard.split()) <= 4:
@@ -35,6 +36,7 @@ class VoiceSession:
         self._last_email = heard if email_mode else None
         r = self.agent.handle(self.sesion, heard)
         self.last_accion = r.accion
+        self.last_animacion = animacion_de(r.trace)
         self.estado = r.estado or "INICIO"
         text = r.text
         if self.estado.endswith("CORREO") and TYPE_TIP.strip() not in text:   # pide (o vuelve a pedir) el correo

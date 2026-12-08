@@ -101,3 +101,23 @@ def test_pide_escribir_el_correo_y_lo_escrito_avanza_la_voz():
     assert d["estado"] == "PEDIR_NOMBRE"
     r = s.handle_heard("v9", "Ana López", "conversacion")   # el nombre ya no se trata como correo
     assert r["correo"] is None and "Escríbelo abajo" not in r["respuesta"]
+
+
+def test_animacion_solo_cuando_la_accion_se_ejecuto():
+    from schedflow.agent import animacion_de
+    ok = lambda h, **kw: {"herramienta": h, "ok": True, **kw}    # noqa: E731
+    assert animacion_de({"herramientas": [ok("consultar_disponibilidad"), ok("crear_cita")]}) == "agendar"
+    assert animacion_de({"herramientas": [{"herramienta": "crear_cita", "ok": False}]}) is None
+    assert animacion_de({"herramientas": [ok("eliminar_tarea")]}) == "tirar"
+    assert animacion_de({"herramientas": [ok("actualizar_estado_tarea", estado="IN_PROGRESS")]}) is None
+    assert animacion_de({"herramientas": [ok("actualizar_estado_tarea", estado="DONE")]}) == "palomear"
+    assert animacion_de({}) is None
+
+
+def test_chat_devuelve_la_animacion_al_confirmar():
+    app = mk()
+    api = TestClient(create_api(app))
+    say = lambda m: api.post("/api/chat", json={"session_id": "an1", "message": m}).json()   # noqa: E731
+    assert say("anota pagar la luz el viernes")["animacion"] == "anotar"
+    assert say("borra la tarea 1")["animacion"] is None              # todavía sólo pregunta
+    assert say("sí")["animacion"] == "tirar"

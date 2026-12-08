@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
+from .agent import animacion_de
 from .analysis import analyze_text
 from .bootstrap import App
 
@@ -98,7 +99,8 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
         r = app.agent.handle(body.session_id, body.message)
         if voz is not None:
             voz.sync_estado(body.session_id, r.estado)
-        return {"texto": r.text, "flujo": r.flujo, "estado": r.estado, "intent": r.intent, "accion": r.accion}
+        return {"texto": r.text, "flujo": r.flujo, "estado": r.estado, "intent": r.intent, "accion": r.accion,
+                "animacion": animacion_de(r.trace)}
 
     # ---------------------------------------------------------------- visión local («¿qué ves?»)
     from .bootstrap import ROOT as _ROOT

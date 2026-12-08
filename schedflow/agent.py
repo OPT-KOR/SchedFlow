@@ -204,6 +204,24 @@ class Analysis:
     fixes: list[tuple[str, str]] = field(default_factory=list)   # correcciones del Corrector («vorra» → «borra»)
 
 
+# Animación que la app muestra cuando una acción SÍ se ejecutó (herramienta con ok=True en este turno)
+ANIMACIONES = {"crear_cita": "agendar", "crear_cita_recurrente": "agendar", "reprogramar_cita": "reprogramar",
+               "reprogramar_lote": "reprogramar", "cancelar_cita": "cancelar", "despejar_agenda": "cancelar",
+               "crear_tarea": "anotar", "eliminar_tarea": "tirar", "actualizar_estado_tarea": "palomear"}
+
+
+def animacion_de(trace: dict | None) -> str | None:
+    """La última herramienta de escritura que salió bien en el turno → nombre de la animación (o None)."""
+    for h in reversed((trace or {}).get("herramientas") or []):
+        anim = ANIMACIONES.get(h.get("herramienta"))
+        if not (anim and h.get("ok")):
+            continue
+        if anim == "palomear" and h.get("estado") != "DONE":    # «en progreso»/«en revisión» no se palomea
+            continue
+        return anim
+    return None
+
+
 class Agent:
     def __init__(self, db: Database, catalog: Catalog, availability: Availability, runner: ToolRunner,
                  tasks: TaskService, clock: Clock, llm: LLMExtractor | None = None, llm_mode: str = "off") -> None:
@@ -362,10 +380,15 @@ class Agent:
         out = []
         for r in rows:
             try:
-                ok = bool(json.loads(r["resultado_json"] or "{}").get("ok"))
+                res = json.loads(r["resultado_json"] or "{}")
             except json.JSONDecodeError:
-                ok = False
-            out.append({"herramienta": r["herramienta"], "permitido": bool(r["permitido"]), "razon": r["razon"], "ok": ok})
+                res = {}
+            item = {"herramienta": r["herramienta"], "permitido": bool(r["permitido"]), "razon": r["razon"],
+                    "ok": bool(isinstance(res, dict) and res.get("ok"))}
+            tarea = res.get("tarea") if isinstance(res, dict) else None
+            if isinstance(tarea, dict) and tarea.get("estado"):
+                item["estado"] = tarea["estado"]               # para saber si se marcó como hecha
+            out.append(item)
         return out
 
     def _log_turn(self, sesion, text, before, st, rep, err, t0) -> None:

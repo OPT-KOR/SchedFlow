@@ -111,7 +111,7 @@ class VoiceService:
         if mode == "despertar" and vs.estado != "INICIO":   # hay un flujo abierto: no exigir el nombre
             mode = "conversacion"
         out = {"oido": heard, "modo": mode, "activado": False, "ignorado": False, "respuesta": None,
-               "estado": vs.estado, "correo": None, "terminar": False, "accion": None}
+               "estado": vs.estado, "correo": None, "terminar": False, "accion": None, "animacion": None}
         if not heard.strip():
             return {**out, "ignorado": True, "motivo": "silencio"}
         w = self.wake.detect(heard)
@@ -129,7 +129,7 @@ class VoiceService:
         with self._lock:
             text, done = vs.turn_text(request)
         return {**out, "respuesta": text, "estado": vs.estado, "correo": vs._last_email, "terminar": done,
-                "accion": vs.last_accion}
+                "accion": vs.last_accion, "animacion": vs.last_animacion}
 
     # ------------------------------------------------------------------ hablar
     KOKORO_VOICES = ("em_alex", "ef_dora", "em_santa")     # voces en español de Kokoro v1.0
