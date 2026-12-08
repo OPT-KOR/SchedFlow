@@ -170,6 +170,60 @@ def _undigit(buf: list[str]) -> Iterable[str]:
     return [inv[d] for d in buf]
 
 
+# Confusiones medidas de Whisper con los verbos de Jarvis cuando van al inicio de la frase (donde deciden la acción).
+# Sólo se corrigen al inicio (tras «Jarvis,» opcional) para no tocar el contenido de un título o nombre.
+_INICIO = r"^((?:(?:oye|hey|ey)\s+)?jarvis[,.]?\s+)?"
+COMANDOS = [
+    (r"(?:dora|bora|vora|borre)[,.]?(?=\s+(?:la|el|mi|las|los|todo|todas)\b)", "borra"),
+    (r"(?:ves|ve el|el|vez)\s+programa(?:\s+a)?(?=\s+(?:mi|la|el|me)\b)", "reprograma"),
+    (r"(?:te\s*peja|depeja|despej[ao]|de\s+peja)(?=\s+(?:mi|la|el|todo)\b)", "despeja"),
+    (r"(?:tendame|téndame|jéndame|jendame|agendame|ajéndame)(?=\s)", "agéndame"),
+    (r"no\s+(?:te\s+)?apagar\b", "anota pagar"),
+    (r"que\s+temo\b", "qué tengo"),
+    (r"ponte\s+en\s+la\s+lista", "ponme en la lista"),
+]
+FIN = [(r"\bconfír(?:enlo|elo|anlo)\b", "confírmalo")]
+# Frases que Whisper «oye» en ruido o silencio (aprendidas de subtítulos de video); nadie se las dice a una agenda.
+ALUCINACIONES = re.compile(r"^(?:¡?suscr[ií]bete!?|gracias por (?:ver|su atenci[oó]n)|subt[ií]tulos .*|"
+                           r"amara\.org.*|¿?cu[aá]les son las cu[aá]les son\??|\.+|música|\[música\])\W*$", re.I)
+
+
+def corregir_transcripcion(text: str, prompt: str = "") -> str:
+    """Arregla lo que el reconocedor confunde con frecuencia y descarta alucinaciones (devuelve "")."""
+    t = text.strip()
+    if not t or ALUCINACIONES.match(t):
+        return ""
+    if prompt and len(t.split()) >= 6 and t.lower().strip(" .") in prompt.lower():   # eco de la pista, no habla real
+        return ""
+    for pat, rep in COMANDOS:
+        m = re.match(_INICIO + pat, t, re.I)
+        if m:
+            nuevo = rep
+            if t[len(m.group(1) or "")].isupper():
+                nuevo = nuevo[0].upper() + nuevo[1:]
+            t = (m.group(1) or "") + nuevo + t[m.end():]
+            break
+    for pat, rep in FIN:
+        t = re.sub(pat, rep, t, flags=re.I)
+    return t
+
+
+def _cuda_dlls() -> None:
+    """Windows: las DLL de CUDA (cuBLAS/cuDNN) vienen en paquetes pip nvidia-*; hay que decirle a Python dónde están."""
+    import glob
+    import os
+    import sys
+    if os.name != "nt":
+        return
+    for base in {sys.prefix, os.path.dirname(os.path.dirname(sys.executable))}:
+        for d in glob.glob(os.path.join(base, "Lib", "site-packages", "nvidia", "*", "bin")):
+            try:
+                os.add_dll_directory(d)
+            except OSError:
+                continue
+            os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
+
+
 class WhisperSTT:  # pragma: no cover  (requiere el modelo)
     def __init__(self, model_size: str = "base", device: str = "auto", compute_type: str = "int8", language: str = "es") -> None:
         self.model_size, self.device, self.compute_type, self.language = model_size, device, compute_type, language
@@ -177,6 +231,8 @@ class WhisperSTT:  # pragma: no cover  (requiere el modelo)
 
     def _load(self):
         if self._model is None:
+            if self.device != "cpu":
+                _cuda_dlls()
             from faster_whisper import WhisperModel
             try:
                 self._model = WhisperModel(self.model_size, device=self.device, compute_type=self.compute_type)
@@ -187,15 +243,20 @@ class WhisperSTT:  # pragma: no cover  (requiere el modelo)
                 self._model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
         return self._model
 
-    PROMPT = ("Citas, agenda, tareas, pendientes, disponibilidad, hoy, mañana, lunes, martes, miércoles, jueves, "
-              "viernes, sábado, domingo, a las cinco de la tarde. "
-              "Mi correo es ana punto lopez arroba gmail punto com.")
+    PROMPT = ("Agéndame una cita. Cancela, reprograma, borra la tarea, anota, despeja mi agenda, márcala como hecha. "
+              "Confírmalo. Qué tengo pendiente. Horarios libres el miércoles, lunes, martes, jueves, viernes, sábado, "
+              "domingo, hoy, mañana, a las cinco de la tarde.")
 
     def transcribe(self, audio, sample_rate: int = 16000, extra_prompt: str = "") -> str:
         """audio: numpy float32 mono en [-1, 1] a 16 kHz. `extra_prompt` sesga el vocabulario (p. ej. el nombre del asistente)."""
-        segs, _ = self._load().transcribe(audio, language=self.language, vad_filter=True, beam_size=1,
-                                          initial_prompt=(extra_prompt + " " + self.PROMPT).strip())
-        return " ".join(s.text.strip() for s in segs).strip()
+        prompt = (extra_prompt + " " + self.PROMPT).strip()
+        model = self._load()
+        segs, _ = model.transcribe(audio, language=self.language, vad_filter=True,
+                                   beam_size=1 if getattr(model.model, "device", "cpu") == "cpu" else 5,
+                                   initial_prompt=prompt, condition_on_previous_text=False)
+        partes = [s.text.strip() for s in segs
+                  if not (s.no_speech_prob > 0.6 and s.avg_logprob < -1.0) and s.compression_ratio <= 2.4]
+        return corregir_transcripcion(" ".join(partes), prompt)
 
 
 class MicRecorder:  # pragma: no cover  (requiere micrófono)
