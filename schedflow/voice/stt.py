@@ -174,14 +174,16 @@ def _undigit(buf: list[str]) -> Iterable[str]:
 # Sólo se corrigen al inicio (tras «Jarvis,» opcional) para no tocar el contenido de un título o nombre.
 _INICIO = r"^((?:(?:oye|hey|ey)\s+)?jarvis[,.]?\s+)?"
 COMANDOS = [
-    (r"(?:dora|bora|vora|borre)[,.]?(?=\s+(?:la|el|mi|las|los|todo|todas)\b)", "borra"),
+    (r"(?:dora|bora|vora|borre|boda|bota)[,.]?(?=\s+(?:la|el|mi|las|los|todo|todas)\b)", "borra"),
     (r"(?:ves|ve el|el|vez|trae)\s+programa(?:\s+a)?(?=\s+(?:mi|la|el|me)\b)", "reprograma"),
     (r"(?:te\s*peja|depeja|deteja|despej[ao]|de\s+peja)(?=\s+(?:mi|la|el|todo)\b)", "despeja"),
     (r"(?:tendame|téndame|jéndame|jendame|géndame|gendame|agendame|ajéndame)(?=\s)", "agéndame"),
     (r"no\s+(?:te\s+)?apagar\b", "anota pagar"),
     (r"qu[eé]\s+temo\b", "qué tengo"),
-    (r"(?:ponte|póndeme|pondeme|onme)\s+en\s+la\s+lista", "ponme en la lista"),
+    (r"(?:ponte|ponen|póndeme|pondeme|onme)\s+en\s+la\s+lista", "ponme en la lista"),
 ]
+# Un «sí» suelto es tan corto que Whisper a veces lo escribe en inglés («See ya.», «See you.»): confirmar sería imposible.
+SI_SUELTO = re.compile(r"^(?:see\s*(?:ya|you)|si|sí|c|sea|xi|yes)\W*$", re.I)
 FIN = [(r"\bconfír(?:enlo|elo|anlo)\b", "confírmalo")]
 # Frases que Whisper «oye» en ruido o silencio (aprendidas de subtítulos de video); nadie se las dice a una agenda.
 ALUCINACIONES = re.compile(r"^(?:¡?suscr[ií]bete!?|gracias por (?:ver|su atenci[oó]n)[^.!?]*|subt[ií]tulos .*|"
@@ -198,6 +200,8 @@ def corregir_transcripcion(text: str, prompt: str = "") -> str:
         return ""
     if prompt and len(t.split()) >= 6 and t.lower().strip(" .") in prompt.lower():   # eco de la pista, no habla real
         return ""
+    if SI_SUELTO.match(t):
+        return "Sí."
     for pat, rep in COMANDOS:
         m = re.match(_INICIO + pat, t, re.I)
         if m:
