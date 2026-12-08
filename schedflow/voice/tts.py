@@ -84,8 +84,8 @@ class PiperTTS:  # pragma: no cover
         except Exception:
             pass                                     # si algo cambia en piper/onnxruntime, se queda la sesión original
 
-    def synthesize(self, text: str):
-        """Texto → (audio int16 numpy, sample_rate).
+    def synthesize(self, text: str, limpio: bool = False):
+        """Texto → (audio int16 numpy, sample_rate). `limpio=True`: el texto ya es una frase de `VoiceService.frases`.
 
         Para que no suene «a pedazos»:
         - Se le pasan a Piper frases COMPLETAS (agrupadas por `habla.frases`); antes se cortaba también en «:» y «;»
@@ -101,7 +101,7 @@ class PiperTTS:  # pragma: no cover
         sr = self._voice.config.sample_rate
         pause = np.zeros(int(sr * self.SENTENCE_PAUSE), dtype=np.int16)
         parts: list = []
-        for piece in frases(clean_for_speech(text)):
+        for piece in ([text] if limpio else frases(clean_for_speech(text))):
             for c in self._voice.synthesize(piece, cfg):
                 if parts:
                     parts.append(pause)
@@ -141,13 +141,13 @@ class KokoroTTS:  # pragma: no cover
             self._models[key] = Kokoro(f"{model_dir}/kokoro-v1.0.onnx", f"{model_dir}/voices-v1.0.bin")
         self._k, self.voice, self.lang, self.length_scale = self._models[key], voice, lang, length_scale
 
-    def synthesize(self, text: str):
-        """Texto → (audio int16 numpy, sample_rate). Frases completas, sin silencios en los bordes (como PiperTTS)."""
+    def synthesize(self, text: str, limpio: bool = False):
+        """Texto → (audio int16 numpy, sample_rate) (`limpio` como en PiperTTS). Frases completas, sin silencios en los bordes (como PiperTTS)."""
         import numpy as np
         speed = max(0.5, min(2.0, 1 / self.length_scale))
         parts: list = []
         sr = 24000
-        for piece in frases(clean_for_speech(text)):
+        for piece in ([text] if limpio else frases(clean_for_speech(text))):
             audio, sr = self._k.create(piece, voice=self.voice, speed=speed, lang=self.lang)
             a = (np.clip(audio, -1, 1) * 32767).astype(np.int16)
             if parts:

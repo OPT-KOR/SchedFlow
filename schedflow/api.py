@@ -29,6 +29,7 @@ class HablarIn(BaseModel):
     texto: str = Field(..., max_length=2000)
     voz: str | None = Field(None, max_length=80)
     velocidad: float = Field(1.0, ge=0.5, le=2.0)
+    limpio: bool = False          # True: `texto` es una frase de /api/voz/frases (ya normalizada)
 
 
 class VozIn(BaseModel):
@@ -152,9 +153,14 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
     def voz_hablar(body: HablarIn):
         v = need_voice()
         try:
-            return Response(v.speak_wav(body.texto, body.voz, body.velocidad), media_type="audio/wav")
+            return Response(v.speak_wav(body.texto, body.voz, body.velocidad, body.limpio), media_type="audio/wav")
         except (RuntimeError, FileNotFoundError) as e:
             raise HTTPException(404, str(e))
+
+    @api.post("/api/voz/frases")
+    def voz_frases(body: HablarIn):
+        """Divide la respuesta en frases ya listas para decir (la app las sintetiza una por una con limpio=True)."""
+        return {"frases": need_voice().frases(body.texto)}
 
     @api.get("/api/voz/catalogo")
     def voz_catalogo():

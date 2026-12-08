@@ -82,3 +82,11 @@ def test_frase_sola_muy_larga_se_corta_en_coma():
     t = ", ".join(["9 y media de la mañana"] * 30) + "."
     partes = frases(t, primera=100, resto=100)
     assert all(len(p) <= 100 for p in partes) and len(partes) > 1
+
+
+def test_primer_trozo_no_parte_una_frase_normal():
+    from schedflow.voice.tts import clean_for_speech
+    t = clean_for_speech("Horarios libres de Reunión:\nlunes 8 de diciembre: 9:00 am, 9:30 am, 10:00 am, 4:00 pm\n"
+          "martes 9 de diciembre: 11:00 am, 12:30 pm")
+    partes = frases(t, primera=90, resto=220)
+    assert all(p.endswith((".", "?", "!")) for p in partes) and " ".join(partes) == t

@@ -71,6 +71,7 @@ class VoiceService:
         self._sessions: dict[str, VoiceSession] = {}
         self._tts: dict[str, object] = {}
         self._lock = threading.Lock()
+        self._tts_lock = threading.Lock()          # una síntesis a la vez (la sesión de onnxruntime es compartida)
 
     # ------------------------------------------------------------------ escuchar
     def _session(self, sid: str) -> VoiceSession:
@@ -153,11 +154,21 @@ class VoiceService:
                 self._tts[voice] = PiperTTS(str(self.voices_dir / f"{voice}.onnx"))
         return self._tts[voice]
 
-    def speak_wav(self, text: str, voice: str | None = None, speed: float = 1.0) -> bytes:
-        tts = self._tts_for(voice)
-        tts.length_scale = 1 / max(0.5, min(2.0, speed))
-        audio, sr = tts.synthesize(text)
+    def speak_wav(self, text: str, voice: str | None = None, speed: float = 1.0, limpio: bool = False) -> bytes:
+        """`limpio=True`: `text` es una de las frases que dio `frases()` (ya normalizada; no se vuelve a procesar)."""
+        with self._tts_lock:
+            tts = self._tts_for(voice)
+            tts.length_scale = 1 / max(0.5, min(2.0, speed))
+            audio, sr = tts.synthesize(text, limpio=limpio)
         return float_to_wav(audio, sr)
+
+    @staticmethod
+    def frases(text: str) -> list[str]:
+        """Respuesta de pantalla → frases ya listas para decir, para hablar «en streaming»: la app pide el audio de la
+        primera (corta, se sintetiza enseguida) y empieza a sonar mientras se generan las demás."""
+        from .habla import frases
+        from .tts import clean_for_speech
+        return frases(clean_for_speech(text), primera=90, resto=220)
 
     # ------------------------------------------------------------------ catálogo de voces
     def catalog(self, prefix: str = "es_") -> list[dict]:

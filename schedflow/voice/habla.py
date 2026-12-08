@@ -168,8 +168,9 @@ def para_hablar(text: str, hoy: date | None = None) -> str:
 def frases(text: str, primera: int = 160, resto: int = 360) -> list[str]:
     """Agrupa frases completas en trozos para sintetizar por partes sin cortar la entonación a media frase.
 
-    El primer trozo es corto (para empezar a hablar pronto); los siguientes juntan varias frases. Sólo se corta
-    dentro de una frase si ésta, sola, rebasa el límite (y entonces en una coma)."""
+    El primer trozo es corto (para empezar a hablar pronto): no se le juntan más frases si pasa de `primera`, aunque
+    la primera frase sola sí puede ser más larga. Los siguientes juntan varias frases. Sólo se corta dentro de una
+    frase si ésta, sola, rebasa `resto` (y entonces en una coma)."""
     out: list[str] = []
     cur = ""
     for s in (x.strip() for x in re.split(r"(?<=[.!?])\s+", text)):
@@ -180,11 +181,12 @@ def frases(text: str, primera: int = 160, resto: int = 360) -> list[str]:
             out.append(cur)
             cur, lim = "", resto
         cur = f"{cur} {s}".strip()
+        lim = max(lim, resto)            # `primera` sólo decide cuántas frases juntar: una frase se corta sólo si rebasa `resto`
         while len(cur) > lim:
             cut = cur.rfind(", ", 0, lim)
             cut = cut + 1 if cut > lim // 3 else (cur.rfind(" ", 0, lim) if cur.rfind(" ", 0, lim) > 0 else lim)
             out.append(cur[:cut].strip(" ,"))
-            cur, lim = cur[cut:].strip(" ,"), resto
+            cur = cur[cut:].strip(" ,")
     if cur:
         out.append(cur)
     return out

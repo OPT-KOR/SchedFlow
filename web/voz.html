@@ -136,7 +136,7 @@ if (!SID) { SID = "app-" + Math.random().toString(36).slice(2, 10); try { sessio
 
 const S = {                     // estado de la interfaz
   phase: "idle",                // idle | listening | thinking | speaking
-  muted: false, convUntil: 0, speakingText: "", source: null, busy: false,
+  muted: false, convUntil: 0, speakingText: "", source: null, busy: false, speakId: 0,
   name: "Jarvis", voice: store.get("voice", null), speed: store.get("speed", 1.0),
   sens: store.get("sens", 1.0), silence: store.get("silence", 0.9),
 };
@@ -265,22 +265,46 @@ async function sendText(text) {
   } catch (e) { show(undefined, "Error: " + e.message); setPhase("idle"); }
 }
 
+// Habla «en streaming»: el servidor parte la respuesta en frases; se sintetizan en cadena (una petición a la vez) y
+// cada una suena en cuanto está lista, mientras se generan las siguientes. Así la espera es sólo la de la 1.ª frase.
+async function fetchAudio(it) {
+  const r = await fetch("/api/voz/hablar", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ texto: it.texto, limpio: it.limpio, voz: S.voice, velocidad: S.speed }) });
+  if (!r.ok) throw new Error((await r.json()).detail);
+  return ctx.decodeAudioData(await r.arrayBuffer());
+}
 async function speak(text, convMs) {
   if (!text) { setPhase("idle"); return; }
+  stopSpeaking();
+  const id = ++S.speakId;
   try {
-    const r = await fetch("/api/voz/hablar", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ texto: text, voz: S.voice, velocidad: S.speed }) });
-    if (!r.ok) throw new Error((await r.json()).detail);
-    const audio = await ctx.decodeAudioData(await r.arrayBuffer());
-    stopSpeaking();
-    const src = ctx.createBufferSource(); src.buffer = audio; src.connect(outAnalyser);
-    S.source = src; S.speakingText = text; setPhase("speaking");
-    await new Promise((res) => { src.onended = res; src.start(); });
-    if (S.source === src) { S.source = null; S.speakingText = ""; S.convUntil = Date.now() + convMs; setPhase("idle",
-      convMs ? "Te escucho…" : undefined); }
-  } catch (e) { $("hint").textContent = "Sin voz: " + e.message; S.convUntil = Date.now() + convMs; setPhase("idle"); }
+    let parts = null;
+    try {
+      const r = await fetch("/api/voz/frases", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texto: text }) });
+      if (r.ok) parts = (await r.json()).frases;
+    } catch {}
+    const items = parts && parts.length ? parts.map((p) => ({ texto: p, limpio: true })) : [{ texto: text, limpio: false }];
+    let chain = Promise.resolve(null);
+    const audios = items.map((it) => (chain = chain.then(() => (S.speakId === id ? fetchAudio(it) : null))));
+    audios.forEach((p) => p.catch(() => {}));         // el error se reporta al esperarlo, no como «unhandled»
+    for (let i = 0; i < audios.length; i++) {
+      const audio = await audios[i];
+      if (S.speakId !== id || !audio) return;        // interrumpido o reemplazado por otra respuesta
+      const src = ctx.createBufferSource(); src.buffer = audio; src.connect(outAnalyser);
+      S.source = src; S.speakingText = text; setPhase("speaking");
+      await new Promise((res) => { src.onended = res; src.start(i ? ctx.currentTime + 0.18 : 0); });
+      if (S.source !== src) return;
+    }
+    S.source = null; S.speakingText = ""; S.convUntil = Date.now() + convMs;
+    setPhase("idle", convMs ? "Te escucho…" : undefined);
+  } catch (e) {
+    if (S.speakId !== id) return;
+    $("hint").textContent = "Sin voz: " + e.message; S.convUntil = Date.now() + convMs; setPhase("idle");
+  }
 }
 function stopSpeaking() {
+  S.speakId++;
   if (S.source) { const s = S.source; S.source = null; try { s.onended = null; s.stop(); } catch {} }
   S.speakingText = ""; if (S.phase === "speaking") setPhase("idle");
 }
