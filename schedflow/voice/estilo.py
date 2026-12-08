@@ -133,15 +133,18 @@ def _horarios(m: re.Match) -> str:
         hs = re.findall(_HHMM, lista)
         if not hs:
             continue
-        mas = len(hs) > 4 or "…" in lista
-        frases.append(f"El {dia} tengo libre a las {horas(hs[:4])}" + (", entre otros horarios" if mas else "") + ".")
+        if len(hs) > 3 or "…" in lista:     # leer ocho horas seguidas suena a máquina: basta desde cuándo
+            frases.append(f"El {dia} tengo lugar desde las {horas(hs[:1])}.")
+        else:
+            frases.append(f"El {dia} tengo libre a las {horas(hs)}.")
     if not frases:
         return m.group(0)
-    frases[0] = frases[0][:1].lower() + frases[0][1:]
-    out = f"Para {_art(serv)}, " + " ".join(frases)
-    otros = re.search(r"Si es para otra cosa, dímelo: (.+?)…?\)", cola)
-    if otros:
-        out += f" Si es para otra cosa, como {_enumerar([x.strip() for x in otros.group(1).split(',')], 'o')}, dímelo."
+    por_defecto = "Si es para otra cosa" in cola      # el usuario no dijo qué es: no hace falta nombrar el servicio
+    if por_defecto:
+        out = " ".join(frases)
+    else:
+        frases[0] = frases[0][:1].lower() + frases[0][1:]
+        out = f"Para {_art(serv)}, " + " ".join(frases)
     if "no pude consultar tu calendario" in cola:
         out += " Ojo: no pude revisar tu calendario, así que sólo veo lo que hay aquí."
     return out

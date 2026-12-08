@@ -46,8 +46,9 @@ def test_horarios_libres():
     txt = ("Horarios libres de Cita:\nmartes 8 de diciembre: " + R.horarios(
         [{"hora": f"{x}"} for x in ("09:00", "09:15", "09:30", "09:45", "10:00")], False) + " …\n"
         "(Si es para otra cosa, dímelo: reunión, llamada…)")
-    assert h(txt) == ("Para la cita, el martes 8 de diciembre tengo libre a las 9, 9 y cuarto, 9 y media o 9 y 45 de la "
-                      "mañana, entre otros horarios. Si es para otra cosa, como reunión o llamada, dímelo.")
+    assert h(txt) == "El martes 8 de diciembre tengo lugar desde las 9 de la mañana."
+    pocos = "Horarios libres de Reunión:\nmartes 8 de diciembre: " + R.horarios([{"hora": "16:00"}, {"hora": "17:30"}], False)
+    assert h(pocos) == "Para la reunión, el martes 8 de diciembre tengo libre a las 4 o 5 y media de la tarde."
 
 
 def test_tareas():
