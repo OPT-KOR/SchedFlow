@@ -1191,10 +1191,35 @@ class Agent:
             desde, hasta = PARTE_DIA_RANGOS[s["parte_dia"]]
         sl = self.av.free_slots(s["servicio_id"], date.fromisoformat(s["fecha"]), s.get("recurso_id"), desde, hasta)
         if not sl.slots:
-            return "Ese día no veo horarios libres en esa franja. ¿Probamos otro día?"
+            return self._sin_lugar(s)
         pick = sl.slots[:: max(1, len(sl.slots) // 6)][:6]
         return f"¿A qué hora? Tengo libre el {fmt_date(date.fromisoformat(s['fecha']))}: " + \
                R.horarios([{"hora": x.hora, "recurso": None} for x in pick]) + "."
+
+    def _dia_relativo(self, d: date) -> str:
+        """«hoy» · «mañana» · «el viernes 11 de diciembre»."""
+        delta = (d - self.clock.now().date()).days
+        return "hoy" if delta == 0 else "mañana" if delta == 1 else f"el {fmt_date(d)}"
+
+    def _sin_lugar(self, s: dict) -> str:
+        """No hay lugar ese día (o en esa franja): decirlo con el día real y ofrecer el siguiente día con lugar, en vez
+        de «Ese día no veo horarios libres en esa franja»."""
+        from .automata.vocab import PARTE_DIA_RANGOS
+        franjas = {"manana": " en la mañana", "tarde": " en la tarde", "noche": " en la noche"}
+        d0 = date.fromisoformat(s["fecha"])
+        parte = s.get("parte_dia")
+        franja = franjas.get(parte, "")
+        dia = self._dia_relativo(d0)
+        ya = "ya no me queda nada libre" if d0 == self.clock.now().date() else "no tengo nada libre"
+        msg = f"{dia[0].upper()}{dia[1:]} {ya}{franja}."
+        desde, hasta = PARTE_DIA_RANGOS[parte] if parte else ("00:00", "24:00")
+        for i in range(1, 15):                                   # el siguiente día con lugar (misma franja)
+            d = d0 + timedelta(days=i)
+            sl = self.av.free_slots(s["servicio_id"], d, s.get("recurso_id"), desde, hasta)
+            if sl.slots:
+                return (f"{msg} {self._dia_relativo(d)[0].upper()}{self._dia_relativo(d)[1:]} tengo lugar desde las "
+                        f"{fmt_hhmm(sl.slots[0].hora)}. ¿Qué día te acomoda?")
+        return f"{msg} ¿Qué otro día te acomoda?"
 
     def _advance(self, st: dict, an: Analysis, notes: list[str] | None = None) -> Reply:
         notes = notes or []
@@ -1498,7 +1523,8 @@ class Agent:
         def fmt(r):
             hs = r["horarios"]
             if not hs:
-                return "No veo horarios libres en ese periodo. ¿Pruebo con otro día?"
+                return self._sin_lugar(s) if not s.get("rango_fin") else \
+                    "En esas fechas no tengo nada libre. ¿Qué otro día te acomoda?"
             by_day: dict[str, list] = {}
             for h in hs:
                 by_day.setdefault(h["fecha"], []).append(h)

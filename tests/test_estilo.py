@@ -103,3 +103,19 @@ def test_no_se_pierden_datos():
     txt = R.lista_citas([{"servicio": "Cita", "recurso": None, "cuando": "viernes 11 de diciembre, 5:15 pm"}], False)
     dicho = clean_for_speech(txt)
     assert "11 de diciembre" in dicho and "5 y cuarto de la tarde" in dicho
+
+
+def test_sin_lugar_hoy_dice_el_dia_y_ofrece_el_siguiente():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from schedflow.bootstrap import build_app
+    from schedflow.services.clock import FixedClock
+    app = build_app(negocio="config/agenda.ejemplo.json",
+                    clock=FixedClock(datetime(2026, 12, 7, 17, 40, tzinfo=ZoneInfo("America/Mexico_City"))))
+    for msg in ("Agéndame una reunión", "ver el avance"):
+        app.agent.handle("s", msg)
+    r = app.agent.handle("s", "para hoy")
+    assert r.text == "Hoy ya no me queda nada libre. Mañana tengo lugar desde las 9:00 am. ¿Qué día te acomoda?"
+    r = app.agent.handle("s", "mañana")
+    assert r.text.startswith("¿A qué hora? Tengo libre el martes 8 de diciembre")
