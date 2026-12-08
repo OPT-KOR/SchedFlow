@@ -143,7 +143,7 @@ TITLE_CMD_RE = re.compile(r"(?i)^(?:(?:oye|mejor|pues|y|entonces|ahora|bueno|ok|
                           r"an[oó]ta(?:r|me)?|ap[uú]nta(?:me)?|cr[eé]a(?:r)?|pon(?:me)?|"
                           r"guarda(?:r)?|registra(?:r)?)\s+(?:una?o?\s+)?(?:nueva\s+)?(?:tarea|pendiente|recordatorio)?\s*"
                           r"(?:de|que|:)?\s*")
-TITLE_DATE_RE = re.compile(r"(?i)(?:^|\s)(?:para\s+|el\s+|este\s+|antes\s+del?\s+)?(?:hoy|ma[nñ]ana|pasado\s+ma[nñ]ana|"
+TITLE_DATE_RE = re.compile(r"(?i)(?:^|\s)(?:para\s+|el\s+|este\s+|antes\s+del?\s+)*(?:hoy|ma[nñ]ana|pasado\s+ma[nñ]ana|"
                            r"lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|fin\s+de\s+semana|"
                            r"la\s+pr[oó]xima\s+semana|\d{1,2}\s+de\s+[a-zé]+)(?=[\s.,;:!]|$)[.,;:!]?")
 # «agenda una cita mañana y agrega una tarea…»: dos órdenes en una frase

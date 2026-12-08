@@ -121,3 +121,9 @@ def test_chat_devuelve_la_animacion_al_confirmar():
     assert say("anota pagar la luz el viernes")["animacion"] == "anotar"
     assert say("borra la tarea 1")["animacion"] is None              # todavía sólo pregunta
     assert say("sí")["animacion"] == "tirar"
+
+
+def test_titulo_de_tarea_sin_para_colgando():
+    app = mk()
+    r = app.agent.handle("tt1", "anota pagar la luz para el viernes")
+    assert "«pagar la luz»" in r.text
