@@ -120,3 +120,8 @@ def test_sin_lugar_hoy_dice_el_dia_y_ofrece_el_siguiente():
     assert r.text == "Hoy ya no me queda nada libre. Mañana tengo lugar desde las 9:00 am. ¿Qué día te acomoda?"
     r = app.agent.handle("s", "mañana")
     assert r.text.startswith("¿A qué hora? Tengo libre el martes 8 de diciembre")
+
+
+def test_tarea_guardada_con_fecha_legible():
+    assert h("✅ Tarea #3 guardada «llamar al proveedor», vence el sábado 12 de diciembre.") == \
+        "Listo, anoté «llamar al proveedor» para el sábado 12 de diciembre."

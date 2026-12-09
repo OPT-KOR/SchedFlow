@@ -219,6 +219,7 @@ def _frases_sueltas(t: str, hoy: date) -> str:
                lambda m: f"Voy a agendar {_art(_etiqueta(m.group(1)))} el {m.group(2)} a las", t)
     t = re.sub(r"✅ Tarea #\d+ guardada «(.+?)», vence (\d{4}-\d{2}-\d{2})\.",
                lambda m: f"Listo, anoté «{m.group(1)}» para {_fecha_iso(m.group(2), hoy)}.", t)
+    t = re.sub(r"✅ Tarea #\d+ guardada «(.+?)», vence (el \w+ \d+ de \w+)\.", r"Listo, anoté «\1» para \2.", t)
     t = re.sub(r"✅ Tarea #\d+ guardada «(.+?)»\.", r"Listo, anoté «\1».", t)
     t = re.sub(r"✅ Marqué como hecha: «(.+?)»\.", r"Listo, marqué como hecha «\1».", t)
     t = re.sub(r"✅ Borré: «(.+?)»\.", r"Listo, borré «\1».", t)

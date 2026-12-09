@@ -1197,6 +1197,10 @@ class Agent:
         if m:
             raw = TITLE_DATE_RE.sub(" ", m.group(1)) if dates else m.group(1)
             ok, val, _ = validate_title(raw.strip(" .,;:«»\"'"))
+            # «cambia el nombre de la tarea resumen A resumen de física»: lo de antes de «a» es el nombre viejo
+            viejo = re.match(r"(?i)^(.+?)\s+(?:a|por)\s+(.+)$", val) if ok else None
+            if viejo and any(normalize(t["titulo"]) == normalize(viejo.group(1)) for t in self.tasks.listar(True)):
+                val = viejo.group(2)
             if ok:
                 cambio["titulo"] = val
         if NO_DATE_RE.search(an.norm):
@@ -1571,7 +1575,7 @@ class Agent:
             return f"✅ Cancelé tu cita ({r['cita']['servicio']}, {r['cita']['cuando']}).{sync}"
         if tool == "crear_tarea":
             t = r["tarea"]
-            extra = f", vence {t['vence']}" if t.get("vence") else ""
+            extra = f", vence el {fmt_date(date.fromisoformat(t['vence'][:10]))}" if t.get("vence") else ""
             nota = " y la subí a Notion" if t.get("sync_estado") == "ok" else ""
             return f"✅ Tarea #{t['id']} guardada «{t['titulo']}»{extra}{nota}."
         if tool == "editar_tarea":

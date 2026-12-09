@@ -87,3 +87,10 @@ def test_la_dos_es_la_segunda_pendiente_cuando_los_numeros_son_altos():
     app.tasks.eliminar([1, 2])
     r = talk(app, "marca la dos como hecha", sid=OWNER)          # en pantalla: #3 resumen, #4 barrer, #5 comprar pan
     assert r.text == "✅ Marqué como hecha: «barrer».", r.text
+
+
+def test_renombrar_de_x_a_y():
+    app = mk()
+    talk(app, "/tarea resumen", sid=OWNER)
+    r = talk(app, "cambia el nombre de la tarea resumen a resumen de física", sid=OWNER)
+    assert "ahora se llama «resumen de física»" in r.text, r.text
