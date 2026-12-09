@@ -370,3 +370,10 @@ def test_domingo_cerrado_ofrece_dias_abiertos():
     a = _agente("ACLARAR AMBIGUO")
     r = a.agent.handle("app-dom", "agenda una reunión el domingo a las 10 para ver el proyecto")
     assert "El domingo no hay servicio. Puede ser el sábado" in r.text and "o el lunes" in r.text
+
+
+def test_cliente_no_ve_las_tareas_del_dueno():
+    a = _agente("ACLARAR AMBIGUO")
+    st = a.agent._load("web-cliente")
+    an = a.agent._analyze("cuántas tareas me faltan", st)
+    assert a.agent._asistente(st, an, {}) is None

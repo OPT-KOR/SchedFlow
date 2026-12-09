@@ -2269,9 +2269,11 @@ class Agent:
     def _asistente(self, st: dict, an: Analysis, trace: dict) -> Reply | None:
         """Lo que un buen asistente contesta con los datos, sin pasar por el LLM (que lo rechazaba o lo deformaba):
         próxima cita, cuántas tareas, qué hago primero, «estoy estresado», «ya terminé X», «tengo que X»."""
+        if not self._is_owner(st):                  # todo esto lee la agenda y las tareas del dueño
+            return None
         n = an.norm
         m = PROXIMA_RE.search(n)
-        if m and self._is_owner(st):
+        if m:
             tipo = next(g for g in m.groups() if g)
             res = self.runner.call(st["sesion"], "listar_citas", {"dueno": True})
             citas = res.get("citas", []) if res.get("ok") else []
