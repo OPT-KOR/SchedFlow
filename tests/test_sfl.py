@@ -338,3 +338,16 @@ def test_dos_citas_en_una_frase():
     a.agent.handle("app-2c", "agenda una reunión con Ana el lunes a las 10 para el avance y una llamada con Luis "
                              "el martes a las 11 para hablar")
     assert a.agent._load("app-2c")["mem"].get("cola") == ["agenda una llamada con Luis el martes a las 11 para hablar"]
+
+
+def test_muevela_una_hora_mas_tarde_usa_la_ultima_cita():
+    a = _agente("ACLARAR AMBIGUO")
+    st = a.agent._load("app-mv")
+    st["mem"]["ultima_cita"] = {"fecha": "2026-12-10", "hora": "10:00"}
+    assert a.agent._mover_relativo(st, "mejor muévela una hora más tarde") == \
+        "cambia mi cita del 2026-12-10 para el 2026-12-10 a las 11:00"
+    assert a.agent._mover_relativo(st, "adelántala media hora") == \
+        "cambia mi cita del 2026-12-10 para el 2026-12-10 a las 09:30"
+    assert a.agent._mover_relativo(st, "agenda una llamada en dos horas") == "agenda una llamada en dos horas"
+    st["mem"].pop("ultima_cita")
+    assert a.agent._mover_relativo(st, "muévela una hora más tarde") == "muévela una hora más tarde"

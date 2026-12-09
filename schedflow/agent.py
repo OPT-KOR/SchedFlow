@@ -12,7 +12,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from . import replies as R
 from .automata.arbiter import Decision, LLMVerdict, arbitrate
@@ -437,6 +437,8 @@ class Agent:
         fun = self._body_noise(st, text)
         if fun:
             return fun
+        if not st["flujo"]:
+            text = self._mover_relativo(st, text)  # «muévela una hora más tarde» → orden de reprogramar
         text = self._tiempo_relativo(text)         # «en dos horas» → «hoy a las 4:15 pm»
         if not st["flujo"]:
             parts = SPLIT_RE.split(text, maxsplit=1)
@@ -1563,6 +1565,11 @@ class Agent:
             st["alts"] = res.get("alternativas", [])
             self._fsm(st, "NO_DISPONIBLE")
             return self._offer_alternatives(st, prefix)
+        if res.get("ok") and tool in ("crear_cita", "reprogramar_cita") and isinstance(res.get("cita"), dict):
+            c = res["cita"]                         # «muévela una hora más tarde»: de qué cita se habla
+            st["mem"]["ultima_cita"] = {"fecha": str(c.get("fecha")), "hora": str(c.get("hora"))[:5]}
+        elif res.get("ok") and tool == "cancelar_cita":
+            st["mem"].pop("ultima_cita", None)
         return self._finish(st, res, lambda r: self._success_text(tool, r, s), prefix)
 
     def _finish(self, st: dict, res: dict, ok_text, prefix: str = "") -> Reply:
@@ -2218,6 +2225,33 @@ class Agent:
         h12 = t.hour % 12 or 12
         cuando = f"{dia} a las {h12}:{t.minute:02d} {'am' if t.hour < 12 else 'pm'}"
         return text[:m.start()] + cuando + text[m.end():]
+
+    _MOVER_RE = re.compile(
+        r"\b(?:(?P<verbo>adelantala|atrasala|recorrela|muevela|pasala|cambiala|ponla)\s+)?(?:(?:a\s+)?(?:la\s+)?)?"
+        r"(?P<n>\d+|un|una|dos|tres|cuatro|media|medio)\s+(?P<u>horas?|minutos?|min)\b"
+        r"(?:\s+mas\s+(?P<dir>tarde|temprano|antes|despues))?")
+
+    def _mover_relativo(self, st: dict, text: str) -> str:
+        """«mejor muévela una hora más tarde» justo después de agendar: se refiere a la última cita creada o
+        movida en esta conversación. Se reescribe como orden de reprogramar (que sigue pidiendo confirmación)."""
+        ult = st["mem"].get("ultima_cita")
+        if not ult:
+            return text
+        n = normalize(text)
+        m = self._MOVER_RE.search(n)
+        if not m or not (m.group("dir") or m.group("verbo") in ("adelantala", "atrasala")):
+            return text
+        if not (m.group("verbo") or re.search(r"\b(muevel|muevan|movel|pasal|cambial|recorr|la cita|mi cita)", n)):
+            return text
+        cant = float(m.group("n")) if m.group("n").isdigit() else self._CANT[m.group("n")]
+        mins = cant * 60 if m.group("u").startswith("hora") else cant
+        antes = m.group("dir") in ("temprano", "antes") or m.group("verbo") == "adelantala"
+        try:
+            t0 = datetime.fromisoformat(f"{ult['fecha']}T{ult['hora']}")
+        except ValueError:
+            return text
+        t = t0 + timedelta(minutes=-mins if antes else mins)
+        return f"cambia mi cita del {t0.date().isoformat()} para el {t.date().isoformat()} a las {t:%H:%M}"
 
     def _pendientes_ordenadas(self) -> list[dict]:
         """Pendientes por urgencia: primero las que vencen antes, luego las sin fecha (las más viejas primero)."""
