@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 import os
 import re
 import time
@@ -33,8 +34,11 @@ def en_dos_tiempos(anticipo, resultado) -> StreamingResponse:
             yield json.dumps({"anticipo": anim}) + "\n"
         try:
             out = resultado()
-        except Exception as e:                       # ya se mandaron encabezados: el error va en el cuerpo
-            out = {"error": str(e) or type(e).__name__}
+        except ValueError as e:                      # validación (p. ej. audio inválido): mensaje pensado para el usuario
+            out = {"error": str(e)}
+        except Exception:                            # ya se mandaron encabezados: el detalle va al log, no al cliente
+            logging.getLogger("schedflow.api").exception("falló un turno en dos tiempos")
+            out = {"error": "No pude completar eso; intenta de nuevo."}
         yield json.dumps(out, ensure_ascii=False, default=str) + "\n"
     return StreamingResponse(gen(), media_type="application/x-ndjson")
 

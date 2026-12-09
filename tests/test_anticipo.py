@@ -59,3 +59,14 @@ def test_voz_anticipa_con_las_mismas_reglas_del_nombre():
     assert s.anticipar("v1", "Sí.", "conversacion") == "tirar"
     assert s.anticipar("v1", "Sí.", "interrupcion") is None       # hablando y sin el nombre: se ignora
     assert app.tasks.listar(True)
+
+
+def test_error_en_dos_tiempos_no_filtra_detalles():
+    app = mk()
+    c = TestClient(create_api(app, voice=False))
+    def boom(*a, **k):
+        raise RuntimeError("C:/ruta/secreta token=abc")
+    app.agent.handle = boom
+    r = c.post("/api/chat?stream=1", json={"session_id": "web-1", "message": "hola"})
+    err = json.loads(r.text.strip().split("\n")[-1])["error"]
+    assert "secreta" not in err and "token" not in err
