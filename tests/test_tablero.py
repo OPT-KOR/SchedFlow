@@ -35,3 +35,13 @@ def test_sesion_del_dueno_solo_desde_esta_computadora():
     assert fuera.post("/api/chat", json={"session_id": "web-1", "message": "hola"}).status_code == 200
     local = TestClient(create_api(mk(), voice=False))
     assert local.post("/api/chat", json={"session_id": "app-x", "message": "hola"}).status_code == 200
+
+
+def test_sesion_del_dueno_en_mayusculas_tampoco_desde_fuera():
+    app = mk()
+    fuera = TestClient(create_api(app, voice=False), client=("192.168.1.50", 5000))
+    assert fuera.post("/api/chat", json={"session_id": "APP-x", "message": "hola"}).status_code == 403
+    st = app.agent._load("APP-plantada")                 # aunque existiera, no se hereda su contacto
+    st["mem"].update(correo="falso@ejemplo.com")
+    app.agent._save(st)
+    assert app.agent._contacto_dueno("app-nueva") == {}

@@ -35,7 +35,7 @@ def sesion_permitida(request: Request, sesion: str) -> None:
     """Las sesiones del dueño (app-, voz, cli) ven su agenda y su contacto: sólo desde esta computadora."""
     if not SESSION_RE.match(sesion):
         raise HTTPException(422, "session_id inválido")
-    if sesion.startswith(OWNER_PREFIXES) and not es_local(request):
+    if sesion.lower().startswith(OWNER_PREFIXES) and not es_local(request):   # «APP-x» tampoco
         raise HTTPException(403, "Esa sesión sólo se puede usar desde la computadora del dueño.")
 
 

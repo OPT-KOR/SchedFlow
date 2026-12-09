@@ -2501,9 +2501,9 @@ class Agent:
 
     def _contacto_dueno(self, sesion: str) -> dict:
         """Nombre/correo/teléfono que el dueño ya dio en otra de sus sesiones (la más reciente que los tenga)."""
-        cond = " OR ".join("sesion LIKE ?" for _ in OWNER_PREFIXES)
+        cond = " OR ".join("sesion GLOB ?" for _ in OWNER_PREFIXES)      # GLOB distingue mayúsculas (LIKE no)
         rows = self.db.all(f"SELECT slots_json FROM conversaciones WHERE sesion<>? AND ({cond}) "
-                           "ORDER BY actualizado_en DESC LIMIT 50", (sesion, *(p + "%" for p in OWNER_PREFIXES)))
+                           "ORDER BY actualizado_en DESC LIMIT 50", (sesion, *(p + "*" for p in OWNER_PREFIXES)))
         for r in rows:
             mem = json.loads(r["slots_json"]).get("mem", {})
             if mem.get("correo") or mem.get("telefono"):
