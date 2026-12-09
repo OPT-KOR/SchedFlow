@@ -71,7 +71,10 @@ _TITLE_STOP = {"la", "las", "el", "los", "de", "del", "que", "tarea", "tareas", 
 # palabras que delatan una frase (no un nombre): «el correo que te envié está mal»
 NOT_NAME_WORDS = {"que", "correo", "esta", "mal", "puedes", "puede", "quiero", "necesito", "favor", "tengo", "cita",
                   "hora", "eso", "esto", "como", "cuando", "donde", "porque", "pero", "envie", "mande", "dije", "escribe",
-                  "escribiste", "cambia", "corrige", "hola", "gracias", "si", "no", "ok", "bien", "es", "son", "fue"}
+                  "escribiste", "cambia", "corrige", "hola", "gracias", "si", "no", "ok", "bien", "es", "son", "fue",
+                  # órdenes con pronombre («cancélala» no es un nombre)
+                  "pasala", "muevela", "cambiala", "ponla", "recorrela", "cancelala", "borrala", "quitala", "dejala",
+                  "agendala", "anotala", "cancela", "borra", "olvidalo", "dejalo", "mejor", "espera", "oye"}
 FIELD_WORDS = {"correo": ("correo", "mail", "email", "e-mail", "arroba"), "telefono": ("telefono", "celular", "cel", "numero"),
                "nombre": ("nombre", "llamo"), "hora": ("hora", "horario"), "fecha": ("fecha", "dia"),
                "servicio": ("servicio",), "titulo": ("titulo", "tarea")}
@@ -160,7 +163,7 @@ MOTIVO_NONE = {"nada", "nada mas", "ninguno", "ninguna", "no se", "normal", "gen
 #   → título «hacer una base de datos», vence = sábado (la fecha va a su campo, no al texto)
 TITLE_CMD_RE = re.compile(r"(?i)^(?:(?:oye|mejor|pues|y|entonces|ahora|bueno|ok|jarvis)[, ]+)*(?:agr[eé]ga(?:r|me)?|a[nñ]ade|"
                           r"an[oó]ta(?:r|me)?|ap[uú]nta(?:me)?|cr[eé]a(?:r)?|pon(?:me)?|"
-                          r"guarda(?:r)?|registra(?:r)?)\s+(?:una?o?\s+)?(?:nueva\s+)?(?:tarea|pendiente|recordatorio)?\s*"
+                          r"guarda(?:r)?|registra(?:r)?)\s+(?:una?o?\s+|(?:la|el|mi)\s+(?=(?:nueva\s+)?(?:tarea|pendiente|recordatorio)\b))?(?:nueva\s+)?(?:tarea|pendiente|recordatorio)?\s*"
                           r"(?:de|que|:)?\s*")
 TITLE_DATE_RE = re.compile(r"(?i)(?:^|\s)(?:para\s+|el\s+|este\s+|antes\s+del?\s+|todos\s+los\s+|cada\s+)*(?:hoy|"
                            r"(?<!de la )ma[nñ]ana|pasado\s+ma[nñ]ana|ayer|anteayer|"
@@ -835,6 +838,8 @@ class Agent:
         st.update(flujo=flow, estado="INICIO", slots=dict(carried or {}), pend=None, citas_cache=None, opciones=None,
                   alts=None, hints={})
         mem, spec = st["mem"], self.flows[flow].spec
+        if self._is_owner(st) and not (mem.get("correo") or mem.get("telefono")):
+            mem.update(self._contacto_dueno(st["sesion"]))     # la app abre sesión nueva cada vez: no repreguntar
         for k in ("nombre", "correo", "telefono"):
             if k in (*spec.required, *spec.optional) and mem.get(k) and k not in st["slots"]:
                 st["slots"][k] = mem[k]
@@ -2493,6 +2498,17 @@ class Agent:
 
     def _is_owner(self, st: dict) -> bool:
         return st["sesion"].startswith(OWNER_PREFIXES)
+
+    def _contacto_dueno(self, sesion: str) -> dict:
+        """Nombre/correo/teléfono que el dueño ya dio en otra de sus sesiones (la más reciente que los tenga)."""
+        cond = " OR ".join("sesion LIKE ?" for _ in OWNER_PREFIXES)
+        rows = self.db.all(f"SELECT slots_json FROM conversaciones WHERE sesion<>? AND ({cond}) "
+                           "ORDER BY actualizado_en DESC LIMIT 50", (sesion, *(p + "%" for p in OWNER_PREFIXES)))
+        for r in rows:
+            mem = json.loads(r["slots_json"]).get("mem", {})
+            if mem.get("correo") or mem.get("telefono"):
+                return {k: mem[k] for k in ("nombre", "correo", "telefono") if mem.get(k)}
+        return {}
 
     def _day_range(self, an: Analysis) -> tuple[date, date] | None:
         if not an.trans.dates:

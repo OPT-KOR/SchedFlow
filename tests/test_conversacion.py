@@ -259,3 +259,29 @@ def test_tarea_con_fecha_no_pregunta():
     app = mk()
     talk(app, "anota entregar el reporte el viernes")
     assert app.tasks.listar(True)[-1]["vence"] is not None
+
+
+# ---------------------------------------------------------------- vistos al probar el tablero en vivo
+from schedflow.agent import TITLE_CMD_RE  # noqa: E402
+from test_voice_api_mcp_eval import mk  # noqa: E402
+
+
+def test_sesion_nueva_del_dueno_reusa_su_contacto():
+    app = mk()
+    st = app.agent._load("app-vieja")
+    st["mem"].update(nombre="Haziel", correo="dueno@ejemplo.com")
+    app.agent._save(st)
+    r = app.agent.handle("app-nueva", "agenda un corte mañana a las 11")
+    assert r.estado not in ("PEDIR_CORREO", "PEDIR_NOMBRE", "PEDIR_TELEFONO"), r.text
+    assert app.agent._load("app-nueva")["mem"]["correo"] == "dueno@ejemplo.com"
+    # un cliente (sesión web) no hereda el contacto del dueño
+    assert app.agent._contacto_dueno("app-nueva") and not app.agent._load("web-1")["mem"]
+
+
+def test_cancelala_no_es_un_nombre():
+    assert not mk().agent._looks_like_name("cancélala")
+
+
+def test_anota_la_tarea_no_va_en_el_titulo():
+    assert TITLE_CMD_RE.sub("", "anota la tarea preparar las diapositivas") == "preparar las diapositivas"
+    assert TITLE_CMD_RE.sub("", "anota la lista de compras") == "la lista de compras"
