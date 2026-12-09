@@ -136,6 +136,20 @@ CLEAR_RE = re.compile(r"\bdespeja(?:r|me|la)?\b.*\b(?:agenda|calendario|dia|sema
 SIN_FECHA_RE = re.compile(r"^(?:no|nop|nel|nada|ninguna|nunca)\W*$|\bsin\s+(?:fecha|limite|prisa)\b"
                           r"|\bno\s+(?:tiene|hay|lleva|importa|se)\b|\bcuando\s+(?:sea|pueda|se pueda)\b"
                           r"|\bda\s+igual\b|\bno\s+tengo\s+fecha\b")
+# ---- preguntas de asistente personal que se contestan con los datos (sin LLM): destilado de comportamiento
+PROXIMA_RE = re.compile(r"\b(?:proxim[ao]|siguiente)\s+(cita|reunion|llamada|junta)\b"
+                        r"|\ba\s+que\s+hora\s+(?:es|era|tengo)\s+(?:mi|la|el)\s+(cita|reunion|llamada|junta)\b"
+                        r"|\bcuando\s+(?:es|tengo)\s+(?:mi|la)\s+(?:proxima\s+)?(cita|reunion|llamada|junta)\b")
+CUANTAS_RE = re.compile(r"\bcuant[ao]s\s+(?:tareas|pendientes|cosas)\b")
+PRIORIDAD_RE = re.compile(r"\bque\s+(?:hago|hare|debo\s+hacer|tengo\s+que\s+hacer)\s+primero\b|\bpor\s+donde\s+(?:empiezo|empiezas)\b"
+                          r"|\bque\s+(?:me\s+)?recomiendas\b|\b(?:que|cual)\s+es\s+lo\s+mas\s+urgente\b"
+                          r"|\bque\s+(?:tarea\s+)?(?:es\s+)?(?:mas\s+)?(?:urgente|importante)\b")
+ESTRES_RE = re.compile(r"\b(?:estresad[oa]|agobiad[oa]|abrumad[oa]|saturad[oa]|ansios[oa])\b|\bmil\s+cosas\b"
+                       r"|\bno\s+me\s+da\s+(?:el\s+)?tiempo\b|\bdemasiad[oa]s?\s+(?:cosas|pendientes|trabajo|tareas)\b")
+# «tengo que llamar a mi mamá mañana», «debo pagar la renta», «no se me olvide comprar pan»: es una tarea
+TENGO_QUE_RE = re.compile(r"^(?:oye\s+)?(?:tengo\s+que|debo(?:\s+de)?|me\s+falta|no\s+se\s+me\s+(?:puede\s+)?olvid\w+)\s+"
+                          r"([a-z]+(?:ar|er|ir)(?:l[oa]s?|le|les)?)\b(.*)$")
+NO_ES_TAREA = {"agendar", "reservar", "apartar", "cancelar", "reprogramar", "mover", "cambiar", "saber", "ver", "revisar"}
 # «agenda una cita con el dentista mañana» → motivo «con el dentista»
 MOTIVO_RE = re.compile(r"(?i)\b(?:cita|reuni[oó]n|junta|llamada|videollamada|consulta|sesi[oó]n|visita|asesor[ií]a)"
                        r"\s+((?:con|de|del|para|sobre|al|a\s+ver)\s+.+)$")
@@ -488,7 +502,13 @@ class Agent:
 
     def _route(self, st: dict, an: Analysis, trace: dict) -> Reply:
         if not st["flujo"] and not st["ipend"]:
-            rep = self._sfl_turn(st, an, trace)          # modo «instruccion»: el LLM interpreta primero
+            rep = self._asistente(st, an, trace)         # preguntas de asistente que se contestan con los datos
+            if rep is not None:
+                return rep
+            if self._sounds_done(an):                    # «ya terminé el resumen»: el LLM lo rechazaba
+                trace["sfl"] = {"decision": "RESPALDO_AFD: «ya hice X» de una tarea pendiente"}
+            else:
+                rep = self._sfl_turn(st, an, trace)      # modo «instruccion»: el LLM interpreta primero
             if rep is not None:
                 return rep
         intent = an.afd.intent
@@ -2154,6 +2174,62 @@ class Agent:
         else:
             text = f"Listo, abrí {res['nombre']}."
         return Reply(text + tail, intent="ABRIR")
+
+    def _pendientes_ordenadas(self) -> list[dict]:
+        """Pendientes por urgencia: primero las que vencen antes, luego las sin fecha (las más viejas primero)."""
+        return sorted(self.tasks.listar(), key=lambda t: (t.get("vence") is None, t.get("vence") or "", t["id"]))
+
+    def _vence_txt(self, t: dict) -> str:
+        if not t.get("vence"):
+            return ""
+        d, hoy = date.fromisoformat(t["vence"][:10]), self.clock.now().date()
+        if d < hoy:
+            return f" (venció el {fmt_date(d)})"
+        return " (vence hoy)" if d == hoy else " (vence mañana)" if d == hoy + timedelta(days=1) else f" (vence el {fmt_date(d)})"
+
+    def _asistente(self, st: dict, an: Analysis, trace: dict) -> Reply | None:
+        """Lo que un buen asistente contesta con los datos, sin pasar por el LLM (que lo rechazaba o lo deformaba):
+        próxima cita, cuántas tareas, qué hago primero, «estoy estresado», «ya terminé X», «tengo que X»."""
+        n = an.norm
+        m = PROXIMA_RE.search(n)
+        if m and self._is_owner(st):
+            tipo = next(g for g in m.groups() if g)
+            res = self.runner.call(st["sesion"], "listar_citas", {"dueno": True})
+            citas = res.get("citas", []) if res.get("ok") else []
+            if tipo != "cita":                      # «mi reunión» → sólo reuniones; «mi cita» → cualquiera
+                citas = [c for c in citas if normalize(c["servicio"]).startswith(tipo)] or []
+            nombre = {"cita": "cita", "reunion": "reunión", "llamada": "llamada", "junta": "junta"}[tipo]
+            if not citas:
+                return Reply(f"No tienes ninguna {nombre} próxima. ¿Quieres agendar una?", intent="CONSULTAR_CITAS")
+            c = citas[0]
+            que = c["servicio"] + (f": {c['notas']}" if c.get("notas") and c["notas"] != "-" else "")
+            return Reply(f"Tu próxima {nombre} es el {c['cuando']} — {que}.", intent="CONSULTAR_CITAS")
+        if CUANTAS_RE.search(n):
+            ts = self._pendientes_ordenadas()
+            if not ts:
+                return Reply("No te falta ninguna tarea. 🎉", intent="LISTAR_TAREAS")
+            lista = "; ".join(f"«{t['titulo']}»{self._vence_txt(t)}" for t in ts[:5])
+            mas = f" y {len(ts) - 5} más" if len(ts) > 5 else ""
+            return Reply(f"Te faltan {len(ts)} tarea{'s' if len(ts) != 1 else ''}: {lista}{mas}.", intent="LISTAR_TAREAS")
+        estres = ESTRES_RE.search(n)
+        if estres or PRIORIDAD_RE.search(n):
+            ts = self._pendientes_ordenadas()
+            head = "Tranquilo, vamos por partes. " if estres else ""
+            if not ts:
+                return Reply(head + "No tienes tareas pendientes. ¿Quieres que anote algo?", intent="LISTAR_TAREAS")
+            t = ts[0]
+            por_que = "porque es la que vence antes" if t.get("vence") else "porque es la que llevas más tiempo sin hacer"
+            sigue = f" Después: «{ts[1]['titulo']}»{self._vence_txt(ts[1])}." if len(ts) > 1 else ""
+            return Reply(f"{head}Tienes {len(ts)} pendiente{'s' if len(ts) != 1 else ''}. Empieza por «{t['titulo']}»"
+                         f"{self._vence_txt(t)}, {por_que}.{sigue}", intent="LISTAR_TAREAS")
+        m = TENGO_QUE_RE.search(n)
+        if m and m.group(1) not in NO_ES_TAREA and not an.svc.servicio and self._is_owner(st):
+            self._begin(st, "tarea", an, trace)
+            if st["flujo"] == "tarea" and not st["slots"].get("titulo"):
+                raw = an.text[an.text.lower().find(m.group(1)[:4]):] if m.group(1)[:4] in an.text.lower() else m.group(1)
+                self._set_title(st, raw, an)
+            return self._advance(st, an) if st["flujo"] == "tarea" else None
+        return None
 
     def _sounds_done(self, an: Analysis) -> bool:
         """«ya pagué la luz» marca hecha la tarea «pagar la luz» si se parece a una tarea pendiente."""

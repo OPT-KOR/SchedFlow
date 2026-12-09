@@ -289,3 +289,22 @@ def test_cancelar_mi_reunion_filtra_por_servicio():
         assert "crear_cita" in _herramientas(a.agent.handle("app-cr", "sí"))
     r = a.agent.handle("app-cr", "cancela mi reunión del martes")
     assert r.estado == "CONFIRMACION" and "Reunión" in r.text, r.text
+
+
+def test_asistente_contesta_con_los_datos():
+    """Destilado de comportamiento: preguntas de asistente personal que el LLM rechazaba o deformaba."""
+    a = _agente("RECHAZAR FUERA_DE_ALCANCE")                  # aunque el LLM las rechace
+    h = lambda m: a.agent.handle("app-asis", m)                # noqa: E731
+    for m in ("/tarea resumen", "/tarea barrer", "/tarea entregar reporte @viernes"):
+        h(m)
+    for m in ("agenda una reunión el jueves a las 10 para ver el avance", "ana@correo.com", "Ana López", "sí"):
+        h(m)
+    assert h("a qué hora es mi reunión").text.startswith("Tu próxima reunión es el jueves 26 de noviembre, 10:00 am")
+    assert h("cuándo es mi próxima llamada").text.startswith("No tienes ninguna llamada próxima")
+    assert h("cuántas tareas me faltan").text.startswith("Te faltan 3 tareas: «entregar reporte»")
+    assert "Empieza por «entregar reporte»" in h("qué hago primero").text
+    assert h("estoy muy estresado, tengo mil cosas").text.startswith("Tranquilo, vamos por partes.")
+    assert h("ya terminé el resumen").text == "✅ Marqué como hecha: «resumen»."
+    r = h("tengo que llamar a mi mamá mañana")
+    assert "«llamar a mi mamá»" in r.text and r.estado == "INICIO"
+    assert h("debo pagar la renta").estado == "PEDIR_VENCE"
