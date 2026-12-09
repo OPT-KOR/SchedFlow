@@ -437,8 +437,13 @@ class Agent:
         fun = self._body_noise(st, text)
         if fun:
             return fun
+        text = self._tiempo_relativo(text)         # «en dos horas» → «hoy a las 4:15 pm»
         if not st["flujo"]:
             parts = SPLIT_RE.split(text, maxsplit=1)
+            # «agenda una reunión el lunes… y una llamada el martes…»: la segunda cita no repite el verbo
+            otra = re.split(r"(?i)\s+y\s+(?=(?:una|otra)\s+(?:cita|reuni[oó]n|llamada|junta)\b)", text, maxsplit=1)
+            if len(parts) != 2 and len(otra) == 2 and re.match(r"(?i)\s*(?:oye\s+)?ag[eé]nd", text):
+                parts = [otra[0], "agenda " + otra[1]]
             if len(parts) == 2 and len(parts[0].split()) >= 2 and len(parts[1].split()) >= 2:
                 st["mem"]["cola"] = [parts[1].strip()]
                 text = parts[0].strip(" ,;")
@@ -773,7 +778,8 @@ class Agent:
             log["decision"] = "EJECUTAR: tarea sin fecha → se pregunta el vencimiento"
             self._begin(st, "tarea", an, trace)
             if st["flujo"] == "tarea":
-                st["slots"]["titulo"] = orden[len("/tarea "):].strip()
+                st["slots"].pop("titulo", None)
+                self._set_title(st, orden[len("/tarea "):].strip(), an)   # validado: «anota una tarea» no es título
                 return self._advance(st, an)
             return self._command(st, orden)
         if orden.startswith("/"):
@@ -822,6 +828,13 @@ class Agent:
                 st["slots"]["identificador"] = {"tipo": "correo", "valor": mem["correo"]}
             elif mem.get("telefono"):
                 st["slots"]["identificador"] = {"tipo": "telefono", "valor": mem["telefono"]}
+        # «agenda al dentista» / «agéndame con el contador»: no nombró servicio → es una cita, y eso es su motivo
+        quien = re.search(r"(?i)^(?:oye\s+)?ag[eé]nd\w*\s+(?:una\s+cita\s+)?((?:al|a\s+la|con\s+(?:el|la|mi))\s+[^\d,.]+?)"
+                          r"(?=\s+(?:el|para|ma[nñ]ana|hoy|pasado|a\s+las?)\b|[,.]?$)", an.original or an.text)
+        if flow == "agendar" and quien and not an.svc.servicio and not st["slots"].get("servicio_id"):
+            cita = next((s for s in self.catalog.servicios() if normalize(s["nombre"]) == "cita"), None)
+            if cita:
+                st["slots"].update(servicio_id=cita["id"], servicio=cita["nombre"], motivo=quien.group(1).strip())
         if flow == "agendar" and an.afd.urgent:
             st["slots"]["urgente"] = True
         if flow == "tarea":
@@ -1110,6 +1123,9 @@ class Agent:
                         ok, err = False, "fecha_pasada"
                     if ok and dr.start > today + timedelta(days=self.max_dias):
                         ok, err = False, "fecha_lejana"
+                    if ok and flow in ("agendar", "reprogramar", "lista_espera") and \
+                            not self.catalog.horario_semanal().get(dr.start.weekday()):
+                        ok, err = False, f"El {WEEKDAY_NAMES[dr.start.weekday()]} no hay servicio."   # avisar ya
                     self._log_val(st, "fecha", dr.raw, ok, err)
                     if ok:
                         setv("fecha", val)
@@ -1450,7 +1466,12 @@ class Agent:
             return Reply(prefix + "Ese horario no está disponible y no encontré otros cercanos. Dime otro día u hora, "
                          "o escribe «lista de espera».")
         alts = [{"fecha": a["fecha"], "hora": a["hora"], "recurso": a["recurso"]} for a in st["alts"]]
-        return Reply(prefix + f"Ese horario no está disponible. Opciones cercanas:\n{R.alternativas(alts, self._multi())}\n"
+        motivo = "Ese horario no está disponible."
+        if s.get("fecha"):                       # «el domingo»: decir POR QUÉ no se puede (no abre ese día)
+            wd = date.fromisoformat(s["fecha"]).weekday()
+            if not self.catalog.horario_semanal().get(wd):
+                motivo = f"El {WEEKDAY_NAMES[wd]} no hay servicio."
+        return Reply(prefix + f"{motivo} Opciones cercanas:\n{R.alternativas(alts, self._multi())}\n"
                      "Responde con el número, dime otra fecha/hora, o escribe «lista de espera».")
 
     # ------------------------------------------------------------ construcción de la acción y su resumen
@@ -2178,6 +2199,25 @@ class Agent:
         else:
             text = f"Listo, abrí {res['nombre']}."
         return Reply(text + tail, intent="ABRIR")
+
+    _CANT = {"un": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "media": 0.5, "medio": 0.5}
+
+    def _tiempo_relativo(self, text: str) -> str:
+        """«en dos horas», «dentro de media hora», «en 30 minutos» → «hoy a las 4:15 pm» (redondeado al cuarto de hora
+        siguiente), para que el transductor lo entienda igual que una hora dicha."""
+        m = re.search(r"(?i)\b(?:en|dentro\s+de)\s+(\d+|un|una|dos|tres|cuatro|cinco|seis|media|medio)\s+(horas?|minutos?|min)\b",
+                      text)
+        if not m:
+            return text
+        n = float(m.group(1)) if m.group(1).isdigit() else self._CANT[m.group(1).lower()]
+        mins = n * 60 if m.group(2).lower().startswith("hora") else n
+        t = self.clock.now() + timedelta(minutes=mins)
+        t += timedelta(minutes=(-t.minute) % 15, seconds=-t.second, microseconds=-t.microsecond)
+        dia = "hoy" if t.date() == self.clock.now().date() else "mañana" if t.date() == self.clock.now().date() + \
+            timedelta(days=1) else f"el {t.day}"
+        h12 = t.hour % 12 or 12
+        cuando = f"{dia} a las {h12}:{t.minute:02d} {'am' if t.hour < 12 else 'pm'}"
+        return text[:m.start()] + cuando + text[m.end():]
 
     def _pendientes_ordenadas(self) -> list[dict]:
         """Pendientes por urgencia: primero las que vencen antes, luego las sin fecha (las más viejas primero)."""

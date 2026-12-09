@@ -308,3 +308,33 @@ def test_asistente_contesta_con_los_datos():
     r = h("tengo que llamar a mi mamá mañana")
     assert "«llamar a mi mamá»" in r.text and r.estado == "INICIO"
     assert h("debo pagar la renta").estado == "PEDIR_VENCE"
+
+
+def test_domingo_cerrado_se_avisa_al_decir_la_fecha():
+    a = _agente("ACLARAR AMBIGUO")
+    r = a.agent.handle("app-dom", "agenda una reunión el domingo a las 10 para ver el proyecto")
+    assert r.text.startswith("El domingo no hay servicio.") and r.estado == "PEDIR_FECHA"
+
+
+def test_en_dos_horas_es_una_hora_concreta():
+    a = _agente("ACLARAR AMBIGUO")                                   # NOW = 10:00
+    assert a.agent._tiempo_relativo("agenda una llamada en dos horas") == "agenda una llamada hoy a las 12:00 pm"
+    assert a.agent._tiempo_relativo("en media hora") == "hoy a las 10:30 am"
+
+
+def test_anota_una_tarea_pregunta_que():
+    a = _agente('CREAR TAREA TITULO "anota una tarea"')
+    assert a.agent.handle("app-at", "anota una tarea").text == "¿Qué anoto?"
+
+
+def test_agenda_al_dentista_es_cita_con_motivo():
+    a = _agente('AGENDAR CITA SERVICIO "Cita"')
+    r = a.agent.handle("app-den", "agenda al dentista")
+    assert r.estado == "PEDIR_FECHA" and a.agent._load("app-den")["slots"].get("motivo") == "al dentista"
+
+
+def test_dos_citas_en_una_frase():
+    a = _agente("ACLARAR AMBIGUO")
+    a.agent.handle("app-2c", "agenda una reunión con Ana el lunes a las 10 para el avance y una llamada con Luis "
+                             "el martes a las 11 para hablar")
+    assert a.agent._load("app-2c")["mem"].get("cola") == ["agenda una llamada con Luis el martes a las 11 para hablar"]
