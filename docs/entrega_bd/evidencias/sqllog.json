@@ -7,7 +7,7 @@
    {
     "sql": "SELECT type, COUNT(*) AS total FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' GROUP BY type;",
     "ok": true,
-    "ms": 19.3,
+    "ms": 16.1,
     "columnas": [
      "type",
      "total"
@@ -43,7 +43,7 @@
    {
     "sql": "PRAGMA foreign_key_list(citas);",
     "ok": true,
-    "ms": 0.1,
+    "ms": 2,
     "columnas": [
      "id",
      "seq",
@@ -131,7 +131,7 @@
    {
     "sql": "SELECT id, nombre, correo, telefono FROM clientes;",
     "ok": true,
-    "ms": 0.1,
+    "ms": 0.2,
     "columnas": [
      "id",
      "nombre",
@@ -183,7 +183,7 @@
    {
     "sql": "SELECT id, nombre, correo, telefono FROM clientes;",
     "ok": true,
-    "ms": 0.2,
+    "ms": 0.1,
     "columnas": [
      "id",
      "nombre",
@@ -337,7 +337,7 @@
       "Ricardo Navarro",
       "ricardo.navarro@correo.com",
       "4625550101",
-      "2026-12-09T21:44:14Z"
+      "2026-12-09T23:03:35Z"
      ]
     ],
     "afectadas": null
@@ -353,7 +353,7 @@
    {
     "sql": "SELECT * FROM clientes WHERE id = 6;",
     "ok": true,
-    "ms": 0.1,
+    "ms": 0.2,
     "columnas": [
      "id",
      "nombre",
@@ -367,7 +367,7 @@
       "Ricardo Navarro",
       "ricardo.nav@correo.com",
       "4625550202",
-      "2026-12-09T21:44:14Z"
+      "2026-12-09T23:03:35Z"
      ]
     ],
     "afectadas": null
@@ -415,7 +415,7 @@
    {
     "sql": "SELECT * FROM servicios;",
     "ok": true,
-    "ms": 0.1,
+    "ms": 0.2,
     "columnas": [
      "id",
      "nombre",
@@ -466,7 +466,7 @@
    {
     "sql": "SELECT id, nombre FROM clientes;",
     "ok": true,
-    "ms": 0.2,
+    "ms": 0.1,
     "columnas": [
      "id",
      "nombre"
@@ -581,446 +581,6 @@
  },
  {
   "n": 14,
-  "escena": "agendar",
-  "rol": "admin",
-  "resultados": [
-   {
-    "sql": "SELECT COUNT(*) AS citas FROM citas;",
-    "ok": true,
-    "ms": 0.1,
-    "columnas": [
-     "citas"
-    ],
-    "filas": [
-     [
-      5
-     ]
-    ],
-    "afectadas": null
-   },
-   {
-    "sql": "SELECT id, nombre, correo FROM clientes WHERE nombre LIKE 'Carlos%';",
-    "ok": true,
-    "ms": 0,
-    "columnas": [
-     "id",
-     "nombre",
-     "correo"
-    ],
-    "filas": [],
-    "afectadas": null
-   }
-  ],
-  "en_transaccion": false
- },
- {
-  "n": 15,
-  "escena": "agendar",
-  "rol": "admin",
-  "resultados": [
-   {
-    "sql": "SELECT * FROM v_agenda WHERE cliente = 'Carlos Méndez';",
-    "ok": true,
-    "ms": 0.2,
-    "columnas": [
-     "cita_id",
-     "fecha",
-     "hora",
-     "minutos",
-     "servicio",
-     "atiende",
-     "cliente",
-     "contacto",
-     "estado"
-    ],
-    "filas": [
-     [
-      6,
-      "2026-12-11",
-      "16:00",
-      30,
-      "Corte",
-      "Ana",
-      "Carlos Méndez",
-      "carlos.mendez@correo.com",
-      "agendada"
-     ]
-    ],
-    "afectadas": null
-   },
-   {
-    "sql": "SELECT id, nombre, correo, creado_en FROM clientes WHERE nombre LIKE 'Carlos%';",
-    "ok": true,
-    "ms": 0,
-    "columnas": [
-     "id",
-     "nombre",
-     "correo",
-     "creado_en"
-    ],
-    "filas": [
-     [
-      7,
-      "Carlos Méndez",
-      "carlos.mendez@correo.com",
-      "2026-12-09T21:46:25Z"
-     ]
-    ],
-    "afectadas": null
-   }
-  ],
-  "en_transaccion": false
- },
- {
-  "n": 16,
-  "escena": "reprogramar",
-  "rol": "admin",
-  "resultados": [
-   {
-    "sql": "SELECT id, inicio_utc, fin_utc, estado, actualizado_en FROM citas WHERE id = 6;",
-    "ok": true,
-    "ms": 0.1,
-    "columnas": [
-     "id",
-     "inicio_utc",
-     "fin_utc",
-     "estado",
-     "actualizado_en"
-    ],
-    "filas": [
-     [
-      6,
-      "2026-12-11T22:00:00Z",
-      "2026-12-11T22:30:00Z",
-      "agendada",
-      "2026-12-09T21:46:25Z"
-     ]
-    ],
-    "afectadas": null
-   }
-  ],
-  "en_transaccion": false
- },
- {
-  "n": 17,
-  "escena": "reprogramar",
-  "rol": "admin",
-  "resultados": [
-   {
-    "sql": "SELECT id, inicio_utc, fin_utc, estado, actualizado_en FROM citas WHERE id = 6;",
-    "ok": true,
-    "ms": 0.1,
-    "columnas": [
-     "id",
-     "inicio_utc",
-     "fin_utc",
-     "estado",
-     "actualizado_en"
-    ],
-    "filas": [
-     [
-      6,
-      "2026-12-12T17:00:00Z",
-      "2026-12-12T17:30:00Z",
-      "agendada",
-      "2026-12-09T21:46:45Z"
-     ]
-    ],
-    "afectadas": null
-   },
-   {
-    "sql": "SELECT * FROM historial_citas WHERE cita_id = 6;",
-    "ok": true,
-    "ms": 0,
-    "columnas": [
-     "id",
-     "cita_id",
-     "accion",
-     "estado_anterior",
-     "estado_nuevo",
-     "inicio_anterior",
-     "inicio_nuevo",
-     "ts"
-    ],
-    "filas": [
-     [
-      6,
-      6,
-      "creada",
-      null,
-      "agendada",
-      null,
-      "2026-12-11T22:00:00Z",
-      "2026-12-09T21:46:25Z"
-     ],
-     [
-      7,
-      6,
-      "reprogramada",
-      "agendada",
-      "agendada",
-      "2026-12-11T22:00:00Z",
-      "2026-12-12T17:00:00Z",
-      "2026-12-09T21:46:45Z"
-     ]
-    ],
-    "afectadas": null
-   }
-  ],
-  "en_transaccion": false
- },
- {
-  "n": 18,
-  "escena": "cancelar",
-  "rol": "admin",
-  "resultados": [
-   {
-    "sql": "SELECT id, estado FROM citas WHERE id = 6;",
-    "ok": true,
-    "ms": 0.1,
-    "columnas": [
-     "id",
-     "estado"
-    ],
-    "filas": [
-     [
-      6,
-      "cancelada"
-     ]
-    ],
-    "afectadas": null
-   },
-   {
-    "sql": "SELECT accion, estado_anterior, estado_nuevo, ts FROM historial_citas WHERE cita_id = 6;",
-    "ok": true,
-    "ms": 0,
-    "columnas": [
-     "accion",
-     "estado_anterior",
-     "estado_nuevo",
-     "ts"
-    ],
-    "filas": [
-     [
-      "creada",
-      null,
-      "agendada",
-      "2026-12-09T21:46:25Z"
-     ],
-     [
-      "reprogramada",
-      "agendada",
-      "agendada",
-      "2026-12-09T21:46:45Z"
-     ],
-     [
-      "cancelada",
-      "agendada",
-      "cancelada",
-      "2026-12-09T21:47:00Z"
-     ]
-    ],
-    "afectadas": null
-   },
-   {
-    "sql": "SELECT servicio, agendadas, canceladas, ingreso_estimado FROM v_resumen_servicios;",
-    "ok": true,
-    "ms": 0.2,
-    "columnas": [
-     "servicio",
-     "agendadas",
-     "canceladas",
-     "ingreso_estimado"
-    ],
-    "filas": [
-     [
-      "Corte",
-      2,
-      1,
-      300
-     ],
-     [
-      "Barba",
-      2,
-      0,
-      200
-     ],
-     [
-      "Corte y barba",
-      1,
-      0,
-      230
-     ],
-     [
-      "Tinte",
-      0,
-      0,
-      0
-     ]
-    ],
-    "afectadas": null
-   }
-  ],
-  "en_transaccion": false
- },
- {
-  "n": 19,
-  "escena": "tareas1",
-  "rol": "admin",
-  "resultados": [
-   {
-    "sql": "SELECT * FROM tareas;",
-    "ok": true,
-    "ms": 0.1,
-    "columnas": [
-     "id",
-     "titulo",
-     "estado",
-     "vence",
-     "notion_page_id",
-     "sync_estado",
-     "creado_en"
-    ],
-    "filas": [
-     [
-      1,
-      "Pedir navajas al proveedor",
-      "TODO",
-      "2026-12-12",
-      null,
-      "sin_notion",
-      "2026-12-09T21:42:20Z"
-     ],
-     [
-      2,
-      "Pagar el recibo de luz",
-      "TODO",
-      "2026-12-15",
-      null,
-      "sin_notion",
-      "2026-12-09T21:42:20Z"
-     ],
-     [
-      3,
-      "Limpiar sillones",
-      "IN_PROGRESS",
-      null,
-      null,
-      "sin_notion",
-      "2026-12-09T21:42:20Z"
-     ]
-    ],
-    "afectadas": null
-   }
-  ],
-  "en_transaccion": false
- },
- {
-  "n": 20,
-  "escena": "tareas1",
-  "rol": "admin",
-  "resultados": [
-   {
-    "sql": "SELECT * FROM tareas WHERE id = 4;",
-    "ok": true,
-    "ms": 0.1,
-    "columnas": [
-     "id",
-     "titulo",
-     "estado",
-     "vence",
-     "notion_page_id",
-     "sync_estado",
-     "creado_en"
-    ],
-    "filas": [
-     [
-      4,
-      "revisar inventario de productos",
-      "TODO",
-      "2026-12-14",
-      null,
-      "sin_notion",
-      "2026-12-09T21:47:21Z"
-     ]
-    ],
-    "afectadas": null
-   }
-  ],
-  "en_transaccion": false
- },
- {
-  "n": 21,
-  "escena": "tareas1",
-  "rol": "admin",
-  "resultados": [
-   {
-    "sql": "SELECT * FROM tareas WHERE id = 4;",
-    "ok": true,
-    "ms": 0.1,
-    "columnas": [
-     "id",
-     "titulo",
-     "estado",
-     "vence",
-     "notion_page_id",
-     "sync_estado",
-     "creado_en"
-    ],
-    "filas": [
-     [
-      4,
-      "revisar inventario y hacer pedido",
-      "TODO",
-      "2026-12-14",
-      null,
-      "sin_notion",
-      "2026-12-09T21:47:21Z"
-     ]
-    ],
-    "afectadas": null
-   }
-  ],
-  "en_transaccion": false
- },
- {
-  "n": 22,
-  "escena": "tareas2",
-  "rol": "admin",
-  "resultados": [
-   {
-    "sql": "SELECT id, titulo, estado FROM tareas;",
-    "ok": true,
-    "ms": 0.2,
-    "columnas": [
-     "id",
-     "titulo",
-     "estado"
-    ],
-    "filas": [
-     [
-      1,
-      "Pedir navajas al proveedor",
-      "TODO"
-     ],
-     [
-      2,
-      "Pagar el recibo de luz",
-      "TODO"
-     ],
-     [
-      3,
-      "Limpiar sillones",
-      "IN_PROGRESS"
-     ]
-    ],
-    "afectadas": null
-   }
-  ],
-  "en_transaccion": false
- },
- {
-  "n": 23,
   "escena": "triggers",
   "rol": "admin",
   "resultados": [
@@ -1076,7 +636,7 @@
   "en_transaccion": false
  },
  {
-  "n": 24,
+  "n": 15,
   "escena": "triggers",
   "rol": "admin",
   "resultados": [
@@ -1089,7 +649,7 @@
   "en_transaccion": false
  },
  {
-  "n": 25,
+  "n": 16,
   "escena": "triggers",
   "rol": "admin",
   "resultados": [
@@ -1102,7 +662,7 @@
   "en_transaccion": false
  },
  {
-  "n": 26,
+  "n": 17,
   "escena": "transacciones",
   "rol": "admin",
   "resultados": [
@@ -1117,7 +677,7 @@
    {
     "sql": "INSERT INTO clientes (nombre, correo) VALUES ('Cliente de prueba', 'prueba@correo.com');",
     "ok": true,
-    "ms": 0.1,
+    "ms": 0.2,
     "columnas": null,
     "filas": [],
     "afectadas": 1
@@ -1131,7 +691,7 @@
     ],
     "filas": [
      [
-      7
+      6
      ]
     ],
     "afectadas": null
@@ -1140,7 +700,7 @@
   "en_transaccion": true
  },
  {
-  "n": 27,
+  "n": 18,
   "escena": "transacciones",
   "rol": "admin",
   "resultados": [
@@ -1161,7 +721,7 @@
     ],
     "filas": [
      [
-      6
+      5
      ]
     ],
     "afectadas": null
@@ -1170,7 +730,7 @@
   "en_transaccion": false
  },
  {
-  "n": 28,
+  "n": 19,
   "escena": "vistas",
   "rol": "admin",
   "resultados": [
@@ -1201,14 +761,14 @@
   "en_transaccion": false
  },
  {
-  "n": 29,
+  "n": 20,
   "escena": "vistas",
   "rol": "admin",
   "resultados": [
    {
     "sql": "SELECT * FROM v_resumen_servicios;",
     "ok": true,
-    "ms": 0.2,
+    "ms": 0.3,
     "columnas": [
      "servicio_id",
      "servicio",
@@ -1225,9 +785,9 @@
       "Corte",
       30,
       150,
-      3,
       2,
-      1,
+      2,
+      0,
       300
      ],
      [
@@ -1267,7 +827,7 @@
   "en_transaccion": false
  },
  {
-  "n": 30,
+  "n": 21,
   "escena": "vistas",
   "rol": "admin",
   "resultados": [
@@ -1301,7 +861,7 @@
   "en_transaccion": false
  },
  {
-  "n": 31,
+  "n": 22,
   "escena": "vistas",
   "rol": "admin",
   "resultados": [
@@ -1339,11 +899,6 @@
       "Fernanda Ruiz",
       "FERNANDA RUIZ",
       "correo.com"
-     ],
-     [
-      "Carlos Méndez",
-      "CARLOS MéNDEZ",
-      "correo.com"
      ]
     ],
     "afectadas": null
@@ -1352,14 +907,14 @@
   "en_transaccion": false
  },
  {
-  "n": 32,
+  "n": 23,
   "escena": "udf",
   "rol": "admin",
   "resultados": [
    {
     "sql": "SELECT id, inicio_utc, hora_local(inicio_utc) AS hora_mexico, dia_semana(inicio_utc) AS dia, estado FROM citas;",
     "ok": true,
-    "ms": 18.5,
+    "ms": 18.3,
     "columnas": [
      "id",
      "inicio_utc",
@@ -1402,13 +957,6 @@
       "2026-12-14 11:00",
       "lunes",
       "agendada"
-     ],
-     [
-      6,
-      "2026-12-12T17:00:00Z",
-      "2026-12-12 11:00",
-      "sábado",
-      "cancelada"
      ]
     ],
     "afectadas": null
@@ -1417,7 +965,7 @@
   "en_transaccion": false
  },
  {
-  "n": 33,
+  "n": 24,
   "escena": "roles",
   "rol": "lector",
   "resultados": [
@@ -1430,7 +978,7 @@
   "en_transaccion": false
  },
  {
-  "n": 34,
+  "n": 25,
   "escena": "roles",
   "rol": "lector",
   "resultados": [
@@ -1482,7 +1030,7 @@
   "en_transaccion": false
  },
  {
-  "n": 35,
+  "n": 26,
   "escena": "roles",
   "rol": "lector",
   "resultados": [
@@ -1495,14 +1043,14 @@
   "en_transaccion": false
  },
  {
-  "n": 36,
+  "n": 27,
   "escena": "roles",
   "rol": "operador",
   "resultados": [
    {
     "sql": "INSERT INTO tareas (titulo) VALUES ('Prueba del rol operador');",
     "ok": true,
-    "ms": 4.4,
+    "ms": 17.2,
     "columnas": null,
     "filas": [],
     "afectadas": 1
@@ -1511,7 +1059,7 @@
   "en_transaccion": false
  },
  {
-  "n": 37,
+  "n": 28,
   "escena": "roles",
   "rol": "operador",
   "resultados": [
@@ -1529,14 +1077,14 @@
   "en_transaccion": false
  },
  {
-  "n": 38,
+  "n": 29,
   "escena": "roles",
   "rol": "admin",
   "resultados": [
    {
     "sql": "DELETE FROM tareas WHERE titulo = 'Prueba del rol operador';",
     "ok": true,
-    "ms": 1.9,
+    "ms": 3.5,
     "columnas": null,
     "filas": [],
     "afectadas": 1
@@ -1545,7 +1093,7 @@
   "en_transaccion": false
  },
  {
-  "n": 39,
+  "n": 30,
   "escena": "conectividad",
   "rol": "admin",
   "resultados": [
@@ -1595,84 +1143,49 @@
   "en_transaccion": false
  },
  {
-  "n": 40,
+  "n": 31,
   "escena": "persistencia",
   "rol": "admin",
   "resultados": [
    {
-    "sql": "SELECT * FROM v_clientes_resumen;",
+    "sql": "SELECT id, nombre, duracion_min, precio, activo FROM servicios;",
     "ok": true,
-    "ms": 0.6,
+    "ms": 0.5,
     "columnas": [
-     "cliente_id",
+     "id",
      "nombre",
-     "correo",
-     "telefono",
-     "total_citas",
-     "agendadas",
-     "proxima_cita",
-     "creado_en"
+     "duracion_min",
+     "precio",
+     "activo"
     ],
     "filas": [
      [
       1,
-      "María López",
-      "maria.lopez@correo.com",
-      null,
-      2,
-      2,
-      "2026-12-10 10:00",
-      "2026-12-09T21:42:20Z"
+      "Corte",
+      30,
+      150,
+      1
      ],
      [
       2,
-      "Jorge Ramírez",
-      "jorge.ramirez@correo.com",
-      null,
-      1,
-      1,
-      "2026-12-10 16:00",
-      "2026-12-09T21:42:20Z"
+      "Barba",
+      20,
+      100,
+      1
      ],
      [
       3,
-      "Sofía Hernández",
-      "sofia.hdz@correo.com",
-      null,
-      1,
-      1,
-      "2026-12-11 12:00",
-      "2026-12-09T21:42:20Z"
+      "Corte y barba",
+      45,
+      230,
+      1
      ],
      [
       4,
-      "Daniel Torres",
-      "daniel.torres@correo.com",
-      null,
-      1,
-      1,
-      "2026-12-12 10:30",
-      "2026-12-09T21:42:20Z"
-     ],
-     [
-      5,
-      "Fernanda Ruiz",
-      "fernanda.ruiz@correo.com",
-      "4621118899",
-      0,
-      0,
-      null,
-      "2026-12-09T21:42:20Z"
-     ],
-     [
-      7,
-      "Carlos Méndez",
-      "carlos.mendez@correo.com",
-      null,
-      1,
-      0,
-      null,
-      "2026-12-09T21:46:25Z"
+      "Tinte",
+      60,
+      350,
+      1
      ]
     ],
     "afectadas": null

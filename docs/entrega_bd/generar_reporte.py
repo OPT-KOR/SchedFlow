@@ -239,7 +239,7 @@ cuerpo.append('<div class="dos">' + img("registro_captura", "Figura 2. Panel «B
 # ---- 5. Evidencias
 cuerpo.append(h(2, "5", "Evidencia del impacto directo en la base de datos"))
 cuerpo.append("<p>Cada evidencia sigue el orden pedido: estado antes, operación desde la interfaz, estado después y explicación. "
-              "Las operaciones se ejecutaron en este orden sobre la misma base.</p>")
+              "Las operaciones se ejecutaron en este orden sobre la misma base. Las operaciones desde el chat (agendar, reprogramar y cancelar citas; tareas del dueño) se demostraron en entregas anteriores, por lo que aquí la evidencia se concentra en el panel «Base de datos».</p>")
 cuerpo.append(h(3, "5.1", "Registro de un nuevo cliente (INSERT)"))
 cuerpo.append(evidencia("Alta de «Ricardo Navarro» desde el panel",
     tabla(busca("registro", "FROM clientes", 0)),
@@ -287,44 +287,14 @@ cuerpo.append(evidencia("Baja de un cliente sin citas y rechazo de un cliente co
     "La fila de Ricardo (id 6) desapareció de <code>clientes</code>. En cambio, el DELETE de María López falló con "
     "<code>FOREIGN KEY constraint failed</code> porque <code>citas.cliente_id</code> la referencia: sus dos citas siguen "
     "intactas. La eliminación sólo procede cuando no deja registros huérfanos."))
-cuerpo.append(h(3, "5.6", "Chat del cliente: agendar una cita (INSERT en transacción)"))
-cuerpo.append(evidencia("Carlos Méndez agenda un corte el viernes a las 4 pm",
-    tabla(busca("agendar", "COUNT(*)")) + tabla(busca("agendar", "LIKE 'Carlos%'", 0)),
-    img("chat_agendar", "El agente pide el correo, resume la cita y la guarda tras la confirmación «sí»."),
-    tabla(busca("agendar", "v_agenda")) + tabla(busca("agendar", "LIKE 'Carlos%'", 1)),
-    "Con una sola confirmación se insertaron dos filas relacionadas en una transacción: el cliente (id 7; el id 6 no se "
-    "reutiliza por AUTOINCREMENT) y la cita 6, que referencia a ese cliente, al servicio Corte y a Ana. El disparador "
-    "<code>trg_cita_no_traslape_ins</code> verificó que Ana estuviera libre y <code>trg_cita_historial_ins</code> registró el alta."))
-cuerpo.append(h(3, "5.7", "Chat del cliente: reprogramar la cita (UPDATE)"))
-cuerpo.append(evidencia("Mover la cita al sábado a las 11 am",
-    tabla(busca("reprogramar", "WHERE id = 6", 0)),
-    img("chat_reprogramar", "El agente confirma el cambio de horario."),
-    tabla(busca("reprogramar", "WHERE id = 6", 1)) + tabla(busca("reprogramar", "historial_citas")),
-    "La misma fila (cita 6) cambió <code>inicio_utc</code> de <code>2026-12-11T22:00:00Z</code> (viernes 4:00 pm en México, "
-    "UTC−6) a <code>2026-12-12T17:00:00Z</code> (sábado 11:00 am) y se actualizó <code>actualizado_en</code>. El disparador "
-    "<code>trg_cita_historial_upd</code> guardó el horario anterior y el nuevo sin que la aplicación lo pidiera."))
-cuerpo.append(h(3, "5.8", "Chat del cliente: cancelar la cita (baja lógica)"))
-cuerpo.append(evidencia("Cancelación de la cita 6",
-    "<p>Estado previo: la cita 6 está <code>agendada</code> (ver 5.7).</p>",
-    img("chat_cancelar", "El agente pide confirmación y cancela."),
-    tabla(busca("cancelar", "SELECT id, estado")) + tabla(busca("cancelar", "historial_citas")) + tabla(busca("cancelar", "v_resumen_servicios")),
-    "Cancelar una cita no borra la fila: su <code>estado</code> pasa a <code>cancelada</code>. Así se conservan el historial "
-    "(tres movimientos: creada, reprogramada, cancelada) y las estadísticas: la vista de resumen cuenta ya una cancelación "
-    "de «Corte» y deja de sumarla al ingreso estimado."))
-cuerpo.append(h(3, "5.9", "Chat del dueño: tareas (INSERT, UPDATE y DELETE)"))
-cuerpo.append(evidencia("Anotar, renombrar y borrar una tarea",
-    tabla(busca("tareas1", "SELECT * FROM tareas;")),
-    img("tareas_alta_edicion", "El dueño anota la tarea y luego le cambia el nombre.") + img("tareas_baja", "Al pedir borrarla, el agente pide confirmación."),
-    tabla(busca("tareas1", "WHERE id = 4", 0)) + tabla(busca("tareas1", "WHERE id = 4", 1)) + tabla(busca("tareas2", "FROM tareas")),
-    "La tarea 4 se insertó con su vencimiento (lunes 14 de diciembre), después se actualizó su título en la misma fila y "
-    "finalmente se eliminó físicamente: la tabla volvió a sus tres tareas originales."))
-cuerpo.append(h(3, "5.10", "Persistencia de la información"))
+cuerpo.append(h(3, "5.6", "Persistencia de la información"))
 cuerpo.append(evidencia("Reinicio completo del servidor de la aplicación",
     "<p>Se detuvo el proceso del servidor (se pierde todo lo que estuviera en memoria) y se volvió a iniciar.</p>",
-    img("persistencia", "Tras reiniciar, el panel vuelve a mostrar los clientes, incluido Carlos Méndez."),
-    tabla(busca("persistencia", "v_clientes_resumen")),
+    img("persistencia", "Tras reiniciar, el panel vuelve a mostrar los servicios, incluido «Tinte», registrado en 5.4."),
+    tabla(busca("persistencia", "FROM servicios")),
     "Los datos sobreviven al reinicio porque se guardan en el archivo de la base de datos (modo WAL), no en memoria. "
-    "La consola, que tiene su propia conexión al archivo, muestra los mismos registros."))
+    "El servicio «Tinte» (id 4), dado de alta durante la demostración, sigue en la tabla; la consola, con su propia "
+    "conexión al archivo, muestra los mismos registros."))
 
 # ---- 6. Temas
 cuerpo.append(h(2, "6", "Aplicación de los temas abordados durante el semestre"))
@@ -397,7 +367,7 @@ linea = json.loads((AQUI / "linea.json").read_text(encoding="utf-8")) if (AQUI /
 guion = {g["id"]: g["titulo"] for g in json.loads((AQUI / "guion.json").read_text(encoding="utf-8"))} if (AQUI / "guion.json").exists() else {}
 filas = "".join(f"<tr><td>{int(x['inicio'] // 60)}:{int(x['inicio'] % 60):02d}</td><td>{e(guion.get(x['id'], x['id']))}</td></tr>" for x in linea)
 cuerpo.append("<p>El archivo <code>SchedFlow_BD_evidencia.mp4</code> muestra la ejecución real de todas las operaciones de "
-              "este reporte, con la interfaz a la izquierda y la consola SQL independiente a la derecha, narrado. "
+              "este reporte, con la interfaz a la izquierda y la consola SQL independiente a la derecha, narrado y con subtítulos (también en <code>SchedFlow_BD_evidencia.srt</code>). "
               "Contenido por minuto:</p><table class='doc'><tr><th>Minuto</th><th>Contenido</th></tr>" + filas + "</table>")
 
 # ---- 8. Conclusiones

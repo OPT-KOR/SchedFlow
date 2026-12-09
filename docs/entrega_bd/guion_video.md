@@ -1,96 +1,76 @@
 # Guion del video · Evidencia final de la base de datos
 
-Narración usada en `SchedFlow_BD_evidencia.mp4` (voz sintética local). Si el equipo quiere regrabar la voz, puede leer este texto escena por escena sobre el mismo video.
+Narración y subtítulos de `SchedFlow_BD_evidencia.mp4` (voz sintética local). Si el equipo quiere regrabar la voz, puede leer este texto escena por escena sobre el mismo video.
 
 ## 1. SchedFlow · Evidencia final de la base de datos
 
-Hola. Somos el equipo OPT-KOR, y este video es la evidencia final de la base de datos de SchedFlow, nuestro agente de agenda para negocios de servicios. Vamos a mostrar el diseño de la base, cómo se conectan las interfaces con ella, y cómo cada operación cambia de verdad los datos guardados.
+Hola, somos el equipo OPT-KOR. En este video les mostramos la base de datos de SchedFlow, nuestro proyecto integrador. Es un asistente de agenda, Jarvis, para negocios de servicios.
 
 ## 2. Cómo se conecta todo
 
-La base de datos es SQLite y vive en un solo archivo. La aplicación, escrita en Python, se conecta con el módulo sqlite3. Durante el video verás dos paneles: a la izquierda, las interfaces del sistema; a la derecha, una consola SQL que abre el mismo archivo con su propia conexión, sin pasar por la aplicación. Así comprobamos el antes y el después de cada operación directamente en la base.
+La base está en SQLite y la aplicación, hecha en Python, se conecta con el módulo sqlite3. A la izquierda va a estar la interfaz y a la derecha una consola SQL que abre el mismo archivo por su cuenta. Con ella revisamos la base antes y después de cada operación.
 
 ## 3. Diagrama entidad-relación actualizado
 
-Este es el diagrama entidad relación actualizado. La tabla central es citas: cada cita pertenece a un cliente, a un servicio y a un recurso, es decir, la persona que atiende. Servicios y recursos tienen una relación de muchos a muchos a través de la tabla recurso servicio. Cada recurso tiene reglas de disponibilidad, excepciones y eventos. También están la lista de espera, las citas recurrentes y el historial de citas, que llenan automáticamente los disparadores. Abajo quedan las tablas sin relaciones: la configuración del negocio, las tareas, los correos salientes y las bitácoras del agente.
+Este es nuestro diagrama entidad-relación. La tabla principal es citas, que une a un cliente, un servicio y un recurso, o sea, quien atiende. Servicios y recursos se relacionan muchos a muchos con recurso_servicio. El historial de citas lo llenan los disparadores, y abajo están las tablas sin relaciones.
 
 ## 4. Estructura final, llaves y restricciones
 
-Empezamos por la estructura final. En la consola consultamos el catálogo de la base: diecinueve tablas, cuatro vistas, nueve disparadores y tres índices. Con PRAGMA foreign key list vemos las cuatro llaves foráneas de citas: hacia clientes, servicios, recursos y citas recurrentes. Y aquí está la definición de la tabla, con su llave primaria, sus campos obligatorios y las restricciones CHECK sobre el estado de la cita y sobre las fechas.
+En total tenemos diecinueve tablas, cuatro vistas, nueve disparadores y tres índices. La tabla citas tiene cuatro llaves foráneas. En su definición se ven la llave primaria, los campos NOT NULL y los CHECK del estado y de las fechas.
 
 ## 5. Registro de nuevos datos (INSERT)
 
-Primera operación: registro de nuevos datos. Antes, la tabla clientes tiene cinco registros. En el panel Base de datos capturamos a Ricardo Navarro con su correo y su teléfono, y presionamos Registrar. La interfaz lo confirma. En la consola repetimos la misma consulta, y ahí está el cliente número seis, ya guardado en el archivo. El teléfono quedó normalizado, sin espacios.
+Empezamos con el registro. Antes hay cinco clientes. Damos de alta a Ricardo Navarro desde el panel, y al volver a consultar ya aparece como el cliente seis, con el teléfono guardado sin espacios.
 
 ## 6. Consulta y visualización (SELECT sobre una vista)
 
-Consulta y visualización. La pestaña Agenda muestra las citas con el nombre del cliente, el servicio y quién atiende. Esa información sale de la vista agenda, que une cuatro tablas, y el día de la semana lo calcula una función definida por nosotros. En la consola consultamos la misma vista y obtenemos los mismos registros.
+Para consultar, la pestaña Agenda lee la vista v_agenda, que une cuatro tablas. En la consola, la misma vista regresa los mismos cinco registros.
 
 ## 7. Actualización de registros (UPDATE)
 
-Actualización de registros existentes. Antes del cambio, el cliente seis tiene este correo y este teléfono. Desde la interfaz presionamos Editar, corregimos los dos datos y guardamos. La consulta posterior confirma que el mismo registro, con el mismo identificador, ahora tiene los datos nuevos.
+Ahora editamos al cliente seis: le cambiamos el correo y el teléfono. La consola muestra la misma fila, con el mismo id, pero ya con los datos nuevos.
 
 ## 8. Validación de datos y manejo de errores
 
-Ahora, validación de datos y manejo de errores. Intentamos registrar a otra persona con un correo que ya existe. La base lo rechaza por la restricción UNIQUE, y la interfaz traduce el error a un mensaje claro, mostrando también el error original de SQLite. Si el correo no tiene arroba, lo detiene un disparador de la base; y si falta el nombre, lo detiene la validación de la propia aplicación. En la consola confirmamos que no se agregó ningún registro.
+Luego probamos datos inválidos. Un correo repetido lo rechaza la restricción UNIQUE. Un correo sin arroba lo detiene un disparador. Y un nombre vacío lo detiene la aplicación. Al final siguen siendo seis clientes.
 
 ## 9. Restricción CHECK en servicios
 
-En servicios, una duración de cero minutos viola la restricción CHECK de la tabla, así que la base no la acepta. Corregimos la duración a sesenta minutos, y el servicio Tinte queda registrado. La consola muestra el nuevo servicio con su precio.
+En servicios, una duración de cero minutos no pasa el CHECK. Con sesenta minutos, el servicio Tinte sí se guarda.
 
 ## 10. Eliminación de registros, cuando corresponde (DELETE)
 
-Eliminación de registros, cuando corresponde. Ricardo no tiene citas, así que se puede borrar: confirmamos, y la consola muestra que la fila desapareció. En cambio, María López tiene citas. Si intentamos eliminarla, la llave foránea de citas lo impide, y sus citas siguen intactas. Así la base nunca deja citas huérfanas.
+Para eliminar: Ricardo no tiene citas, así que se borra sin problema. María López sí tiene citas, y la llave foránea no deja borrarla, así que sus citas quedan intactas.
 
-## 11. Chat del cliente: agendar una cita (INSERT en una transacción)
+## 11. Disparadores (triggers)
 
-Ahora, las operaciones desde el chat, que es la interfaz principal para los clientes. Antes hay cinco citas y no existe ningún cliente Carlos. Carlos pide un corte el viernes a las cuatro de la tarde, da su correo y confirma. En una sola transacción, la aplicación crea al cliente y su cita; si algo fallara, no se guardaría nada. La consola muestra la cita seis en la agenda, y al nuevo cliente.
+Ahora, los temas del semestre. Primero, los disparadores. Si insertamos a mano una copia de la cita uno, el disparador de traslape la rechaza. Otro disparador no deja guardar tareas con título vacío.
 
-## 12. Chat: reprogramar la cita (UPDATE + disparador de historial)
+## 12. Transacciones (BEGIN · COMMIT · ROLLBACK)
 
-Para actualizar, Carlos pide mover su cita al sábado a las once. Antes, la cita seis empieza el viernes a las veintidós horas UTC, que son las cuatro de la tarde en México. Después de confirmar, el mismo registro cambia de horario. Y sin que la aplicación lo pida, el disparador de historial registró la creación y la reprogramación, con el horario anterior y el nuevo.
+Segundo, transacciones. Abrimos una, insertamos un cliente de prueba y ya hay seis. Con ROLLBACK regresamos a cinco. La aplicación hace lo mismo con su método tx: si algo falla, no se guarda nada.
 
-## 13. Chat: cancelar la cita (baja lógica)
+## 13. Vistas y consultas con funciones
 
-Cancelar una cita es una baja lógica: no se borra la fila, sólo cambia su estado a cancelada. Así se conservan el historial y las estadísticas. El disparador agregó un tercer movimiento, y la vista de resumen ya cuenta una cita de corte cancelada.
+Tercero, vistas y consultas con funciones. La vista de resumen de servicios usa COUNT, SUM, COALESCE y ROUND para sacar las citas y el ingreso estimado. También calculamos la carga de cada persona con AVG, y el dominio del correo con funciones de texto.
 
-## 14. Chat del dueño: tareas (INSERT y UPDATE)
+## 14. Funciones definidas por el usuario
 
-El dueño del negocio también maneja sus pendientes desde el chat. Antes hay tres tareas. Pide anotar una tarea para el lunes, y la consola muestra la tarea cuatro con su fecha de vencimiento. Luego le cambia el nombre, y el mismo registro se actualiza.
+Cuarto, funciones definidas por el usuario. SQLite no tiene CREATE FUNCTION, así que las programamos en Python. hora_local pasa la hora UTC a la de México, y dia_semana regresa el nombre del día.
 
-## 15. Chat del dueño: borrar una tarea (DELETE)
+## 15. Usuarios, roles y privilegios
 
-Por último, la borra. Aquí sí es una eliminación física: el agente pide confirmación, y al confirmar, la fila desaparece de la tabla tareas.
+Quinto, roles y privilegios. SQLite no tiene GRANT, así que usamos su autorizador. El lector solo puede consultar vistas. El operador puede insertar, pero no borrar. Y el administrador puede todo.
 
-## 16. Disparadores (triggers)
+## 16. Conectividad desde un lenguaje de programación (Python)
 
-Ahora, los temas del semestre. Primero, disparadores: tenemos nueve. El más importante evita que dos citas del mismo recurso se traslapen. Si intentamos insertar directamente una copia de la cita uno, la base la rechaza con el error cita traslapada, aunque el dato no venga de la aplicación. Otro disparador impide tareas con título vacío. Así, las reglas de negocio quedan protegidas en la propia base de datos.
+Sexto, la conectividad con Python. La clase Database abre la conexión, activa las llaves foráneas y usa consultas con parámetros para evitar inyección SQL. La API y las pantallas pasan por esa clase.
 
-## 17. Transacciones (BEGIN · COMMIT · ROLLBACK)
+## 17. Persistencia: reiniciar el servidor
 
-Segundo, transacciones. En la consola abrimos una transacción e insertamos un cliente de prueba; dentro de ella ya se cuentan siete clientes. Al hacer ROLLBACK, el cambio se deshace y volvemos a seis. La aplicación usa el mismo mecanismo: su método tx abre BEGIN IMMEDIATE, y si cualquier paso falla, hace ROLLBACK. Por eso un cliente y su cita se guardan juntos, o no se guardan.
+Por último, la persistencia. Apagamos el servidor y lo volvemos a prender. El servicio Tinte que registramos sigue ahí, porque los datos se guardan en el archivo de la base.
 
-## 18. Vistas y consultas con funciones
+## 18. Resumen
 
-Tercero, vistas y consultas con funciones. Tenemos cuatro vistas. La de resumen de servicios usa COUNT, SUM, COALESCE y ROUND para calcular, por servicio, las citas agendadas, las canceladas y el ingreso estimado; el panel de servicios la usa directamente. También consultamos la carga de trabajo de cada persona con funciones de agregado, y extraemos el dominio del correo con funciones de texto.
-
-## 19. Funciones definidas por el usuario
-
-Cuarto, funciones definidas por el usuario. SQLite no tiene CREATE FUNCTION, así que las escribimos en Python y las registramos en cada conexión con create function. Hora local convierte la hora UTC guardada a la hora de México, y día semana devuelve el nombre del día en español. Se usan como cualquier función nativa dentro del SQL.
-
-## 20. Usuarios, roles y privilegios
-
-Quinto, usuarios, roles y privilegios. SQLite no tiene GRANT, así que usamos su mecanismo de autorización por conexión: antes de ejecutar cada sentencia, la base pregunta si el rol tiene permiso. Con el rol lector, consultar la tabla clientes está prohibido, pero sí puede leer la vista de agenda, y no puede borrar nada. El rol operador puede insertar, pero no eliminar ni borrar tablas. Sólo el administrador puede hacerlo.
-
-## 21. Conectividad desde un lenguaje de programación (Python)
-
-Sexto, conectividad desde un lenguaje de programación. La clase Database abre la conexión con sqlite3 punto connect, activa las llaves foráneas, registra las funciones, crea el esquema, y ofrece métodos con consultas parametrizadas, que evitan la inyección SQL. Los servicios de Python y la API usan esa clase, y las interfaces web se comunican con la API.
-
-## 22. Persistencia: reiniciar el servidor
-
-Para terminar, persistencia. Detenemos por completo el servidor de la aplicación y lo volvemos a iniciar. Al recargar el panel, los clientes siguen ahí, incluido Carlos, porque la información no está en memoria: está guardada en el archivo de la base de datos.
-
-## 23. Resumen
-
-En resumen: mostramos el diagrama y la estructura final; el registro, la consulta, la actualización y la eliminación desde las interfaces; y la validación de datos con mensajes claros. En cada caso comprobamos el impacto directo en la base. Además aplicamos disparadores, transacciones, vistas, consultas con funciones, funciones definidas por el usuario, roles y privilegios, y conectividad desde Python. Gracias por su atención.
+En resumen, mostramos el diseño, el registro, la consulta, la actualización, la eliminación y la validación, revisando siempre la base. También aplicamos seis temas del semestre. Gracias por su atención.
 
