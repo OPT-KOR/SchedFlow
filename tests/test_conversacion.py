@@ -285,3 +285,12 @@ def test_cancelala_no_es_un_nombre():
 def test_anota_la_tarea_no_va_en_el_titulo():
     assert TITLE_CMD_RE.sub("", "anota la tarea preparar las diapositivas") == "preparar las diapositivas"
     assert TITLE_CMD_RE.sub("", "anota la lista de compras") == "la lista de compras"
+
+
+def test_anota_la_tarea_con_fecha_no_va_en_el_titulo():
+    for msg, titulo in [("anota la tarea ensayar la demo para el viernes", "ensayar la demo"),
+                        ("anota tarea lavar el coche para el lunes", "lavar el coche"),
+                        ("anota la lista de compras para mañana", "la lista de compras")]:
+        app = mk()
+        app.agent.handle("t", msg)
+        assert app.tasks.listar(True)[0]["titulo"] == titulo

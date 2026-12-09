@@ -161,6 +161,7 @@ MOTIVO_NONE = {"nada", "nada mas", "ninguno", "ninguna", "no se", "normal", "gen
                "cualquiera", "da igual", "solo una cita", "nomas una cita", "asi", "asi nada mas", "no", "sin nombre"}
 # Limpieza del título de una tarea dictada: «Agrega una tarea para el sábado. Hay que hacer una base de datos»
 #   → título «hacer una base de datos», vence = sábado (la fecha va a su campo, no al texto)
+TITLE_NOUN_RE = re.compile(r"(?i)^(?:(?:la|el|mi|una?)\s+)?(?:nueva\s+)?(?:tarea|pendiente|recordatorio)\b\s*(?:de\s+|que\s+|:\s*)?")
 TITLE_CMD_RE = re.compile(r"(?i)^(?:(?:oye|mejor|pues|y|entonces|ahora|bueno|ok|jarvis)[, ]+)*(?:agr[eé]ga(?:r|me)?|a[nñ]ade|"
                           r"an[oó]ta(?:r|me)?|ap[uú]nta(?:me)?|cr[eé]a(?:r)?|pon(?:me)?|"
                           r"guarda(?:r)?|registra(?:r)?)\s+(?:una?o?\s+|(?:la|el|mi)\s+(?=(?:nueva\s+)?(?:tarea|pendiente|recordatorio)\b))?(?:nueva\s+)?(?:tarea|pendiente|recordatorio)?\s*"
@@ -1014,6 +1015,9 @@ class Agent:
     def _set_title(self, st: dict, raw: str, an: Analysis | None = None) -> None:
         title, _, due = raw.partition("@")
         title = TITLE_CMD_RE.sub("", title.strip())             # «agrega una tarea para…» no es parte del título
+        sin_sustantivo = TITLE_NOUN_RE.sub("", title)            # «la tarea ensayar la demo» → «ensayar la demo»
+        if sin_sustantivo.strip(" .,;:"):
+            title = sin_sustantivo
         if an is not None and an.trans.dates and not due.strip():
             short = TITLE_DATE_RE.sub(" ", title).strip(" .,;:")
             if short != title.strip(" .,;:"):
