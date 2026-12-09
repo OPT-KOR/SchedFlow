@@ -1,0 +1,94 @@
+[
+ {
+  "id": "portada",
+  "inicio": 1.274
+ },
+ {
+  "id": "arquitectura",
+  "inicio": 18.895
+ },
+ {
+  "id": "er",
+  "inicio": 43.963
+ },
+ {
+  "id": "estructura",
+  "inicio": 80.334
+ },
+ {
+  "id": "registro",
+  "inicio": 106.534
+ },
+ {
+  "id": "consulta",
+  "inicio": 129.48
+ },
+ {
+  "id": "actualizacion",
+  "inicio": 149.745
+ },
+ {
+  "id": "validacion1",
+  "inicio": 168.2
+ },
+ {
+  "id": "validacion2",
+  "inicio": 194.713
+ },
+ {
+  "id": "eliminacion",
+  "inicio": 209.988
+ },
+ {
+  "id": "agendar",
+  "inicio": 229.976
+ },
+ {
+  "id": "reprogramar",
+  "inicio": 253.96
+ },
+ {
+  "id": "cancelar",
+  "inicio": 275.615
+ },
+ {
+  "id": "tareas1",
+  "inicio": 291.186
+ },
+ {
+  "id": "tareas2",
+  "inicio": 310.859
+ },
+ {
+  "id": "triggers",
+  "inicio": 320.093
+ },
+ {
+  "id": "transacciones",
+  "inicio": 345.17
+ },
+ {
+  "id": "vistas",
+  "inicio": 368.935
+ },
+ {
+  "id": "udf",
+  "inicio": 393.012
+ },
+ {
+  "id": "roles",
+  "inicio": 414.147
+ },
+ {
+  "id": "conectividad",
+  "inicio": 439.683
+ },
+ {
+  "id": "persistencia",
+  "inicio": 462.223
+ },
+ {
+  "id": "cierre",
+  "inicio": 477.936
+ }
+]
