@@ -124,6 +124,7 @@ CREATE_START_RE = re.compile(r"^(?:(?:oye|jarvis)\s+)*(?:pon|ponme|ponle|anade|a
                              r"apuntame|mete|meteme|guarda|crea)\b")
 # «ya pagué la luz», «ya compré el pan», «la tarea de comprar pan ya está», «ya quedó lo del pan»
 DONE_RE = re.compile(r"^(?:oye\s+)?ya\s+(?:\w+e|\w+i|quedo|esta|la\s+\w+|lo\s+\w+)\b|\bya\s+(?:esta|quedo|la hice|lo hice)\b")
+EMPEZADA_RE = re.compile(r"^(?:oye\s+)?(?:ya\s+)?(?:empece|comence|arranque|inicie)\b")   # → en progreso, no hecha
 # «despeja mi agenda», «limpia mi día de mañana», «vacía mis tareas», «cancela todas mis citas», «borra todo»
 CLEAR_RE = re.compile(r"\bdespeja(?:r|me|la)?\b.*\b(?:agenda|calendario|dia|semana|citas?|tareas|pendientes|todo|hoy|"
                       r"manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b"
@@ -161,9 +162,11 @@ TITLE_CMD_RE = re.compile(r"(?i)^(?:(?:oye|mejor|pues|y|entonces|ahora|bueno|ok|
                           r"an[oó]ta(?:r|me)?|ap[uú]nta(?:me)?|cr[eé]a(?:r)?|pon(?:me)?|"
                           r"guarda(?:r)?|registra(?:r)?)\s+(?:una?o?\s+)?(?:nueva\s+)?(?:tarea|pendiente|recordatorio)?\s*"
                           r"(?:de|que|:)?\s*")
-TITLE_DATE_RE = re.compile(r"(?i)(?:^|\s)(?:para\s+|el\s+|este\s+|antes\s+del?\s+)*(?:hoy|ma[nñ]ana|pasado\s+ma[nñ]ana|"
+TITLE_DATE_RE = re.compile(r"(?i)(?:^|\s)(?:para\s+|el\s+|este\s+|antes\s+del?\s+|todos\s+los\s+|cada\s+)*(?:hoy|"
+                           r"(?<!de la )ma[nñ]ana|pasado\s+ma[nñ]ana|ayer|anteayer|"
                            r"lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|fin\s+de\s+semana|"
-                           r"la\s+pr[oó]xima\s+semana|\d{1,2}\s+de\s+[a-zé]+)(?=[\s.,;:!]|$)[.,;:!]?")
+                           r"la\s+pr[oó]xima\s+semana|\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|"
+                           r"septiembre|setiembre|octubre|noviembre|diciembre))(?=[\s.,;:!]|$)[.,;:!]?")
 # «agenda una cita mañana y agrega una tarea…»: dos órdenes en una frase
 SPLIT_RE = re.compile(r"(?i)[,;]?\s+y\s+(?:tambi[eé]n\s+)?(?=(?:agr[eé]ga(?:me|r|le)?|agregue|an[oó]ta(?:me)?|ap[uú]nta(?:me)?|"
                       r"recu[eé]rdame|ag[eé]nda(?:me)?|cr[eé]a|p[oó]n(?:me)?|b[oó]rra|cancela|guarda)\b"
@@ -357,7 +360,7 @@ class Agent:
         mem = st["mem"]
         same = st["flujo"] and before == {"flujo": st["flujo"], "estado": st["estado"]}
         stuck = same and (rep.text == mem.get("ultimo") or rep.text.startswith(self._STUCK_STARTS)
-                          or " no está disponible" in rep.text[:60])
+                          or " no está disponible" in rep.text[:60] or rep.text.startswith(("A esa hora ya tienes", "A las ")))
         mem["atasco"] = mem.get("atasco", 0) + 1 if stuck else 0
         if mem["atasco"] >= 3:
             verb = FLOW_VERB.get(st["flujo"], st["flujo"])
@@ -438,6 +441,9 @@ class Agent:
         fun = self._body_noise(st, text)
         if fun:
             return fun
+        if re.search(r"\b(inutil|idiota|estupid[oa]|tont[oa]|torpe|mens[oa]|no sirves(?: para nada)?)\b", normalize(text)) \
+                and len(text.split()) <= 8:
+            return Reply("Perdón si algo salió mal. Dime qué necesitas y lo intento de nuevo.", intent="QUEJA")
         if not st["flujo"]:
             text = self._mover_relativo(st, text)  # «muévela una hora más tarde» → orden de reprogramar
         text = self._tiempo_relativo(text)         # «en dos horas» → «hoy a las 4:15 pm»
@@ -554,7 +560,7 @@ class Agent:
                 return self._list_tasks_for(an)
             if cmd == "editar":
                 return self._begin(st, "editar_tarea", an, trace)
-            return self._begin(st, "borrar_tarea", an, trace)
+            return self._begin_borrar(st, an, trace)
         # cambiar de voz: funciona en cualquier momento (también a mitad de un agendado) y no toca el flujo
         voz = self._voice_followup(st, an)
         if voz:
@@ -689,7 +695,7 @@ class Agent:
         if final == Intent.VELOCIDAD_VOZ:
             return self._voice_speed(st, an)
         if final == Intent.BORRAR_TAREA:
-            return self._begin(st, "borrar_tarea", an, trace)
+            return self._begin_borrar(st, an, trace)
         if final == Intent.COMPLETAR_TAREA:
             return self._complete_tasks(st, an)
         if final == Intent.CORREGIR:
@@ -707,7 +713,7 @@ class Agent:
             return Reply(f"{hola} {self._soy()}. ¿Quieres agendar algo, revisar tu agenda o anotar una tarea?",
                          intent="SALUDO")
         if final == Intent.AYUDA:
-            return Reply(R.AYUDA, intent="AYUDA")
+            return Reply(R.AYUDA_CORTA, intent="AYUDA")
         if final in (Intent.AFIRMAR, Intent.NEGAR):
             return Reply("No tengo nada pendiente por confirmar. ¿En qué te ayudo?")
         return Reply("¿En qué te ayudo?")
@@ -1289,6 +1295,9 @@ class Agent:
                     n = ORDINALS[w]
                     pick = opts[-1] if n == -1 else (opts[n - 1] if n <= len(opts) else None)
                     break
+        obj = st["mem"].get("cita_objetivo")             # «pásala al viernes» justo tras agendarla: ésa
+        if not pick and obj:
+            pick = next((c for c in opts if c["id"] == obj), None)
         if not pick and (st["hints"].get("fecha") or st["hints"].get("hora")):
             cand = [c for c in opts if (not st["hints"].get("fecha") or c["fecha"] == st["hints"]["fecha"])
                     and (not st["hints"].get("hora") or c["hora"] == st["hints"]["hora"])]
@@ -1361,7 +1370,7 @@ class Agent:
         return f"{msg} ¿Qué otro día te acomoda?"
 
     def _advance(self, st: dict, an: Analysis, notes: list[str] | None = None) -> Reply:
-        notes = notes or []
+        notes = list(dict.fromkeys(notes or []))    # el mismo aviso desde la frase y desde la orden SFL: una vez
         prefix = (" ".join(notes) + " ") if notes else ""
         flow = st["flujo"]
         fsm = self.flows[flow]
@@ -1492,6 +1501,15 @@ class Agent:
                     motivo = f"A las {fmt_hhmm(h)} ya es fuera de horario: {dia} se atiende hasta las {fmt_hhmm(tramos[-1][1])}."
                 elif h < tramos[0][0]:
                     motivo = f"A las {fmt_hhmm(h)} todavía no abrimos: {dia} se atiende desde las {fmt_hhmm(tramos[0][0])}."
+                elif self._is_owner(st):            # ¿qué lo ocupa? «A esa hora ya tienes Reunión para…»
+                    def mins(x: str) -> int:
+                        return int(x[:2]) * 60 + int(x[3:5])
+                    choca = [c for c in self.runner.bk.agenda(date.fromisoformat(s["fecha"]), date.fromisoformat(s["fecha"]))
+                             if abs(mins(c["hora"]) - mins(h)) < 60]
+                    if choca:
+                        c = min(choca, key=lambda c: abs(mins(c["hora"]) - mins(h)))
+                        motivo = (f"A esa hora ya tienes {R.etiqueta_cita(c['servicio'], c.get('notas'))} "
+                                  f"({fmt_hhmm(c['hora'])}).")
         return Reply(prefix + f"{motivo} Opciones cercanas:\n{R.alternativas(alts, self._multi())}\n"
                      "Responde con el número, dime otra fecha/hora, o escribe «lista de espera».")
 
@@ -1586,7 +1604,7 @@ class Agent:
             return self._offer_alternatives(st, prefix)
         if res.get("ok") and tool in ("crear_cita", "reprogramar_cita") and isinstance(res.get("cita"), dict):
             c = res["cita"]                         # «muévela una hora más tarde»: de qué cita se habla
-            st["mem"]["ultima_cita"] = {"fecha": str(c.get("fecha")), "hora": str(c.get("hora"))[:5]}
+            st["mem"]["ultima_cita"] = {"fecha": str(c.get("fecha")), "hora": str(c.get("hora"))[:5], "id": c.get("id")}
         elif res.get("ok") and tool == "cancelar_cita":
             st["mem"].pop("ultima_cita", None)
         return self._finish(st, res, lambda r: self._success_text(tool, r, s), prefix)
@@ -2085,7 +2103,7 @@ class Agent:
         if intent == Intent.QUIEN_ERES:
             return (f"{self._soy()}. Agendo, cambio y cancelo citas, te digo qué tienes "
                     f"pendiente y llevo tus tareas. Todo corre en esta computadora.")
-        return R.AYUDA
+        return R.AYUDA_CORTA
 
     def _horario_text(self, an: Analysis) -> str:
         week = self.catalog.horario_semanal()
@@ -2129,26 +2147,39 @@ class Agent:
             return f"El {dia} tengo lugar desde las {fmt_hhmm(hs[0]['hora'])}."
         return f"El {dia} tengo libre a las {R.horarios(hs, False)}."
 
+    def _begin_borrar(self, st: dict, an: Analysis, trace: dict) -> Reply:
+        """«borra la tarea de lavar el coche» sin esa tarea: decirlo antes de mostrar la lista."""
+        rep = self._begin(st, "borrar_tarea", an, trace)
+        if st["estado"] == "PEDIR_TAREA_IDS":
+            m = re.search(r"(?i)\btareas?\s+(?:de|del|que\s+dice|llamada)\s+(.+)$", an.original or an.text)
+            if m and not re.match(r"(?i)(?:hoy|ma[nñ]ana|la semana)\b", m.group(1)):
+                rep.text = f"No encontré una tarea «{m.group(1).strip(' .?!¿¡')}». " + rep.text
+        return rep
+
     def _complete_tasks(self, st: dict, an: Analysis) -> Reply:
+        meta = "IN_PROGRESS" if EMPEZADA_RE.search(an.norm) else "DONE"   # «ya empecé el resumen» ≠ «ya terminé»
+        como = "en progreso" if meta == "IN_PROGRESS" else "hecha"
         ids = self._pick_tasks(an)
         if not ids:
             lst = self._list_tasks().text
-            return Reply(lst + "\n¿Cuál marco como hecha? Dime el número.")
+            return Reply(lst + f"\n¿Cuál marco como {como}? Dime el número.")
+        orden = ["TODO", "IN_PROGRESS", "REVIEW", "DONE"]
         done = []
         for tid in ids:
             t = self.tasks.obtener(tid)
-            while t and t["estado"] != "DONE":       # recorre la FSM de tareas: TODO→IN_PROGRESS→REVIEW→DONE
+            # recorre la FSM de tareas (TODO→IN_PROGRESS→REVIEW→DONE) hasta la meta
+            while t and t["estado"] in orden and orden.index(t["estado"]) < orden.index(meta):
                 nxt = next(dst for (src, ev), dst in TASK_EVENTS.items() if src == t["estado"] and ev != "rechazar")
                 args = {"tarea_id": tid, "estado": nxt}
                 self.policy.authorize("actualizar_estado_tarea", args, "BAJO_RIESGO")
                 if not self.runner.call(st["sesion"], "actualizar_estado_tarea", args).get("ok"):
                     break
                 t = self.tasks.obtener(tid)
-            if t and t["estado"] == "DONE":
+            if t and t["estado"] == meta:
                 done.append(t["titulo"])
         if not done:
-            return Reply("No pude marcar esa tarea como hecha.")
-        return Reply("✅ Marqué como hecha: " + ", ".join(f"«{x}»" for x in done) + ".")
+            return Reply(f"No pude marcar esa tarea como {como}.")
+        return Reply(f"✅ Marqué como {como}: " + ", ".join(f"«{x}»" for x in done) + ".")
 
     def _pick_tasks(self, an: Analysis) -> list[int]:
         """¿Qué tareas quiere borrar? Por número («la 2», «#3», «la 1 y la 4»), «todas», o por parecido con el título."""
@@ -2253,10 +2284,21 @@ class Agent:
     def _mover_relativo(self, st: dict, text: str) -> str:
         """«mejor muévela una hora más tarde» justo después de agendar: se refiere a la última cita creada o
         movida en esta conversación. Se reescribe como orden de reprogramar (que sigue pidiendo confirmación)."""
+        st["mem"].pop("cita_objetivo", None)
         ult = st["mem"].get("ultima_cita")
         if not ult:
             return text
         n = normalize(text)
+        # «pásala al viernes a la misma hora» / «cancélala»: el pronombre es la cita recién agendada
+        p = re.match(r"^(?:oye\s+|mejor\s+|y\s+)*(pasala|muevela|cambiala|ponla|recorrela|cancelala|borrala|quitala)\b(.*)$", n)
+        if p and not self._MOVER_RE.search(n):
+            st["mem"]["cita_objetivo"] = ult.get("id")
+            if p.group(1) in ("cancelala", "borrala", "quitala"):
+                return f"cancela mi cita del {ult['fecha']}"
+            resto = re.sub(r"\ba\s+la\s+misma\s+hora\b", f"a las {ult['hora']}", p.group(2)).strip()
+            if not re.search(r"\b(a las|a la una|\d{1,2}(:\d\d)?\s*(am|pm))\b", resto):
+                resto += f" a las {ult['hora']}"          # sólo cambió el día: conserva la hora
+            return f"cambia mi cita del {ult['fecha']} {resto}"
         m = self._MOVER_RE.search(n)
         if not m or not (m.group("dir") or m.group("verbo") in ("adelantala", "atrasala")):
             return text
@@ -2332,13 +2374,13 @@ class Agent:
 
     def _sounds_done(self, an: Analysis) -> bool:
         """«ya pagué la luz» marca hecha la tarea «pagar la luz» si se parece a una tarea pendiente."""
-        if not DONE_RE.search(an.norm) or an.afd.intent in (Intent.AFIRMAR, Intent.NEGAR) and len(an.norm.split()) <= 2:
+        if not (DONE_RE.search(an.norm) or EMPEZADA_RE.search(an.norm)) or an.afd.intent in (Intent.AFIRMAR, Intent.NEGAR) and len(an.norm.split()) <= 2:
             return False
         if an.trans.dates or an.trans.times or {"cita", "citas"} & set(an.norm.split()):
             return False
         pend = self.tasks.listar()
         req = {w for w in re.findall(r"[a-z]+", an.norm) if len(w) > 2 and w not in _TITLE_STOP and w not in
-               ("esta", "quedo", "hice", "pague", "compre", "termine", "acabe")}
+               ("esta", "quedo", "hice", "pague", "compre", "termine", "acabe", "empece", "comence")}
         for t in pend:
             tw = {w for w in normalize(t["titulo"]).split() if len(w) > 2 and w not in _TITLE_STOP}
             if req & tw or any(a[:4] == b[:4] and len(a) >= 5 and len(b) >= 5 for a in req for b in tw):

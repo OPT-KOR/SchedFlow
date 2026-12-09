@@ -407,3 +407,62 @@ def test_hoy_vacio_ofrece_agendar_y_el_si_empieza():
     r = a.agent.handle("app-hv", "qué tengo hoy")
     assert r.text == "No tienes nada pendiente para hoy. ¿Quieres agendar algo?"
     assert a.agent._load("app-hv")["flujo"] is None and a.agent._load("app-hv")["ipend"]["flow"] == "agendar"
+
+
+def test_ya_empece_es_en_progreso_no_hecha():
+    a = _agente("ACLARAR AMBIGUO")
+    a.agent.handle("app-ep", "/tarea resumen de historia")
+    assert a.agent.handle("app-ep", "ya empecé con el resumen").text == "✅ Marqué como en progreso: «resumen de historia»."
+    assert a.agent.handle("app-ep", "ya terminé el resumen").text == "✅ Marqué como hecha: «resumen de historia»."
+
+
+def _agendar(a, sid, frase):
+    r = a.agent.handle(sid, frase)
+    while r.estado in ("PEDIR_CORREO", "PEDIR_NOMBRE"):
+        r = a.agent.handle(sid, "ana@correo.com" if r.estado == "PEDIR_CORREO" else "Ana López")
+    return a.agent.handle(sid, "sí")
+
+
+def test_pasala_y_cancelala_usan_la_cita_recien_agendada():
+    a = _agente("ACLARAR AMBIGUO")
+    _agendar(a, "app-pr", "agenda una cita el jueves a las 9 para el dentista")
+    _agendar(a, "app-pr", "agenda una reunión el jueves a las 12 para el avance")
+    r = a.agent.handle("app-pr", "pásala al viernes a la misma hora")
+    assert r.estado == "CONFIRMACION" and "Reunión para el avance" in r.text and "viernes" in r.text and "12:00 pm" in r.text
+    a.agent.handle("app-pr", "no")
+    r = a.agent.handle("app-pr", "cancélala")
+    assert r.estado == "CONFIRMACION" and "Reunión para el avance" in r.text
+
+
+def test_horario_ocupado_dice_que_lo_ocupa():
+    a = _agente("ACLARAR AMBIGUO")
+    _agendar(a, "app-oc", "agenda una reunión el jueves a las 10 para revisar el presupuesto")
+    r = a.agent.handle("app-oc", "agenda una cita el jueves a las 10 para el dentista")
+    assert r.text.startswith("A esa hora ya tienes Reunión para revisar el presupuesto (10:00 am).")
+
+
+def test_insulto_responde_con_calma():
+    a = _agente("ACLARAR AMBIGUO")
+    assert a.agent.handle("app-in", "eres un inútil").text.startswith("Perdón si algo salió mal")
+
+
+def test_motivo_con_ayer_recurrencia_y_fecha_numerica():
+    a = _agente("ACLARAR AMBIGUO")
+    st = a.agent._load("app-mo")
+    for frase, motivo in [("agenda una junta todos los lunes a las 9 para el equipo", "para el equipo"),
+                          ("agenda una reunión el 18 de diciembre a las 4 de la tarde para cerrar el año", "para cerrar el año"),
+                          ("agenda una cita ayer a las 10 para el dentista", "para el dentista")]:
+        assert a.agent._motivo(a.agent._analyze(frase, st)) == motivo
+    assert a.agent.handle("app-mo", "agenda una cita ayer a las 10 para el dentista").text == "Esa fecha ya pasó. ¿Para qué día?"
+
+
+def test_borrar_tarea_inexistente_lo_dice():
+    a = _agente("ACLARAR AMBIGUO")
+    a.agent.handle("app-bt", "/tarea barrer")
+    assert a.agent.handle("app-bt", "borra la tarea de lavar el coche").text.startswith("No encontré una tarea «lavar el coche».")
+
+
+def test_que_puedes_hacer_es_breve():
+    a = _agente("ACLARAR AMBIGUO")
+    r = a.agent.handle("app-qp", "qué puedes hacer")
+    assert r.text.startswith("Puedo agendar, mover o cancelar") and "/tarea" not in r.text

@@ -84,6 +84,8 @@ def alternativas(slots: list[dict], con_recurso: bool = True) -> str:
                      + (f" con {s['recurso']}" if con_recurso else "") for i, s in enumerate(slots, 1))
 
 
+AYUDA_CORTA = ("Puedo agendar, mover o cancelar tus citas, decirte qué tienes en tu agenda, y anotar y organizar tus "
+               "tareas. También te digo la hora y cambio mi voz. Escribe /ayuda para ver los comandos.")
 AYUDA = ("Puedo ayudarte a: agendar una cita, reprogramarla, cancelarla, ver tu agenda y tu disponibilidad, "
          "apuntarte en lista de espera; guardar, listar, completar o borrar tareas; decirte la hora, y cambiar mi voz "
          "o mi velocidad («habla más despacio»). Si me equivoco en un dato, dime «corrige el correo» (o el nombre, la "
