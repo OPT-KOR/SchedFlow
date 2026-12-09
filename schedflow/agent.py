@@ -798,6 +798,9 @@ class Agent:
                 self._set_title(st, orden[len("/tarea "):].strip(), an)   # validado: «anota una tarea» no es título
                 return self._advance(st, an)
             return self._command(st, orden)
+        if orden == "/tareas" and an.trans.dates:      # «qué tareas tengo esta semana»: /tareas perdería el rango
+            log["decision"] = "RESPALDO_AFD: listado de tareas con fecha"
+            return None
         if orden.startswith("/"):
             log["decision"] = "EJECUTAR"
             return self._command(st, orden)
@@ -821,7 +824,7 @@ class Agent:
         rep = self._route(st, an2, trace)
         rep.intent = rep.intent or target.value
         notas = " ".join(R.ERRORES[c] for c in val.notas if c in R.ERRORES)
-        if notas:                                  # «Esa fecha no existe en el calendario.» antes de la pregunta
+        if notas and not rep.text.startswith(notas):   # «Esa fecha no existe…» antes de la pregunta (una sola vez)
             rep.text = f"{notas} {rep.text}"
         return rep
 
@@ -2437,7 +2440,7 @@ class Agent:
         raw = TITLE_DATE_RE.sub(" ", raw)
         raw = TITLE_TIME_RE.sub(" ", raw)
         raw = re.sub(r"(?i)\b(?:a nombre de|mi correo|el correo)\b.*$", "", raw)        # el resto son otros datos
-        if an.resource:                                                                 # «con Ana» es el recurso
+        if an.resource and self._multi():          # «con Ana» es el recurso (con una sola agenda, Ana es la persona)
             raw = re.sub(rf"(?i)\bcon\s+{re.escape(an.resource['nombre'])}\b", " ", raw)
         raw = re.sub(r"\s+", " ", raw).strip(" .,;:!¡?¿")
         dangling = r"(?i)(?:^|\s)(?:para|el|la|los|las|a|de|del|en|y|que|por favor)$"

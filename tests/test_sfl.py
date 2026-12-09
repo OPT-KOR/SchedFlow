@@ -466,3 +466,11 @@ def test_que_puedes_hacer_es_breve():
     a = _agente("ACLARAR AMBIGUO")
     r = a.agent.handle("app-qp", "qué puedes hacer")
     assert r.text.startswith("Puedo agendar, mover o cancelar") and "/tarea" not in r.text
+
+
+def test_tareas_de_esta_semana_no_pierden_el_rango():
+    a = _agente("LISTAR TAREAS")
+    a.agent.handle("app-ts", "/tarea resumen")
+    a.agent.handle("app-ts", "/tarea barrer @2026-11-27")
+    r = a.agent.handle("app-ts", "qué tareas tengo esta semana")
+    assert "barrer" in r.text and "resumen" not in r.text
