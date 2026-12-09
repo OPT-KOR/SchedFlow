@@ -80,6 +80,19 @@ class VozIn(BaseModel):
     voz: str = Field(..., max_length=80)
 
 
+class ClienteIn(BaseModel):
+    nombre: str = Field(..., max_length=120)
+    correo: str | None = Field(None, max_length=200)
+    telefono: str | None = Field(None, max_length=20)
+
+
+class ServicioIn(BaseModel):
+    nombre: str = Field(..., max_length=120)
+    duracion_min: int
+    precio: float | None = None
+    activo: bool = True
+
+
 class LoteIn(BaseModel):
     recurso_id: int
     fecha: date
@@ -277,6 +290,55 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
         return app.runner.call("admin", "reprogramar_lote", {"recurso_id": body.recurso_id, "fecha": body.fecha.isoformat(),
                                                              "motivo": body.motivo})
 
+    # ---------------------------------------------------------------- base de datos: clientes y servicios (CRUD)
+    from .services.datos import DatoInvalido, DatosService
+    datos = DatosService(app.db)
+
+    def dato(fn, *a, **kw):
+        try:
+            return fn(*a, **kw)
+        except DatoInvalido as e:
+            raise HTTPException(e.status, {"mensaje": e.mensaje, "sqlite": e.restriccion})
+
+    @api.get("/api/admin/clientes", dependencies=[Depends(admin)])
+    def admin_clientes():
+        return datos.clientes()
+
+    @api.post("/api/admin/clientes", dependencies=[Depends(admin)], status_code=201)
+    def admin_cliente_alta(body: ClienteIn):
+        return dato(datos.crear_cliente, body.nombre, body.correo, body.telefono)
+
+    @api.put("/api/admin/clientes/{cid}", dependencies=[Depends(admin)])
+    def admin_cliente_editar(cid: int, body: ClienteIn):
+        return dato(datos.actualizar_cliente, cid, body.nombre, body.correo, body.telefono)
+
+    @api.delete("/api/admin/clientes/{cid}", dependencies=[Depends(admin)])
+    def admin_cliente_baja(cid: int):
+        return dato(datos.eliminar_cliente, cid)
+
+    @api.get("/api/admin/servicios", dependencies=[Depends(admin)])
+    def admin_servicios():
+        return datos.servicios()
+
+    @api.post("/api/admin/servicios", dependencies=[Depends(admin)], status_code=201)
+    def admin_servicio_alta(body: ServicioIn):
+        return dato(datos.crear_servicio, body.nombre, body.duracion_min, body.precio, body.activo)
+
+    @api.put("/api/admin/servicios/{sid}", dependencies=[Depends(admin)])
+    def admin_servicio_editar(sid: int, body: ServicioIn):
+        return dato(datos.actualizar_servicio, sid, body.nombre, body.duracion_min, body.precio, body.activo)
+
+    @api.delete("/api/admin/servicios/{sid}", dependencies=[Depends(admin)])
+    def admin_servicio_baja(sid: int):
+        return dato(datos.eliminar_servicio, sid)
+
+    @api.get("/api/admin/agenda", dependencies=[Depends(admin)])
+    def admin_agenda(limit: int = Query(100, le=500)):
+        """Vista v_agenda (citas con nombres) + la UDF dia_semana()."""
+        return app.db.all("SELECT cita_id, dia_semana(c.inicio_utc) AS dia, v.fecha, v.hora, v.minutos, v.servicio, "
+                          "v.atiende, v.cliente, v.estado FROM v_agenda v JOIN citas c ON c.id = v.cita_id "
+                          "ORDER BY c.inicio_utc DESC LIMIT ?", (limit,))
+
     # ---------------------------------------------------------------- tablero en vivo (sin internet)
     def solo_local(request: Request) -> None:
         """El tablero muestra la agenda del dueño: sólo se sirve a la propia máquina (127.0.0.1 / ::1)."""
@@ -327,5 +389,9 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
     @api.get("/admin", include_in_schema=False)
     def admin_page():
         return pagina("admin.html")
+
+    @api.get("/datos", include_in_schema=False)
+    def datos_page():
+        return pagina("datos.html")
 
     return api

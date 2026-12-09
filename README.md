@@ -60,6 +60,15 @@ que cambia de columna, aviso con lo que acaba de pasar).
   las tareas en el otro, en pantalla completa (con un solo monitor extra abre la vista conjunta).
 - Sólo responde a la propia computadora (127.0.0.1).
 
+## Base de datos (Taller de Base de Datos)
+
+- Esquema: `schedflow/db/schema.sql` (19 tablas, 4 vistas, 9 disparadores) · script de entrega completo: `docs/entrega_bd/schedflow_bd.sql`
+- Panel CRUD de clientes y servicios: `http://127.0.0.1:8000/datos` (requiere `SCHEDFLOW_ADMIN_KEY`)
+- Consola SQL independiente (evidencia antes/después, roles admin/operador/lector):
+  `python -m schedflow.db.consola --db schedflow.db --port 8001`
+- Funciones definidas por el usuario: `schedflow/db/funciones.py` · roles y privilegios: `schedflow/db/roles.py`
+- Diagrama E-R generado del esquema: `python docs/entrega_bd/diagrama_er.py` · pruebas: `python -m pytest tests/test_bd.py`
+
 ## Comandos útiles
 
 `chat` · `voz` · `analizar "texto"` · `automatas` (FSM en Mermaid) · `serve` · `mcp` · `evaluar [--holdout]` · `seed` · `sync` · `recordatorios`

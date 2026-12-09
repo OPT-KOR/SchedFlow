@@ -179,3 +179,138 @@ CREATE TABLE IF NOT EXISTS eventos_locales (
   recurso_id INTEGER NOT NULL REFERENCES recursos(id) ON DELETE CASCADE,
   inicio_utc TEXT NOT NULL, fin_utc TEXT NOT NULL, titulo TEXT
 );
+
+-- =====================================================================================================
+-- Integridad y auditoría a nivel de base de datos (Taller de Base de Datos)
+-- =====================================================================================================
+
+-- Historial de cada cita: lo llenan los disparadores, no el código de la aplicación.
+CREATE TABLE IF NOT EXISTS historial_citas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cita_id INTEGER NOT NULL REFERENCES citas(id) ON DELETE CASCADE,
+  accion TEXT NOT NULL CHECK (accion IN ('creada','reprogramada','cancelada','cambio_estado')),
+  estado_anterior TEXT,
+  estado_nuevo TEXT NOT NULL,
+  inicio_anterior TEXT,
+  inicio_nuevo TEXT NOT NULL,
+  ts TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX IF NOT EXISTS ix_historial_cita ON historial_citas(cita_id);
+
+CREATE TRIGGER IF NOT EXISTS trg_cita_historial_ins
+AFTER INSERT ON citas
+BEGIN
+  INSERT INTO historial_citas (cita_id, accion, estado_nuevo, inicio_nuevo)
+  VALUES (NEW.id, 'creada', NEW.estado, NEW.inicio_utc);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cita_historial_upd
+AFTER UPDATE OF inicio_utc, estado ON citas
+WHEN OLD.inicio_utc <> NEW.inicio_utc OR OLD.estado <> NEW.estado
+BEGIN
+  INSERT INTO historial_citas (cita_id, accion, estado_anterior, estado_nuevo, inicio_anterior, inicio_nuevo)
+  VALUES (NEW.id,
+          CASE WHEN NEW.estado = 'cancelada' AND OLD.estado <> 'cancelada' THEN 'cancelada'
+               WHEN OLD.inicio_utc <> NEW.inicio_utc THEN 'reprogramada'
+               ELSE 'cambio_estado' END,
+          OLD.estado, NEW.estado, OLD.inicio_utc, NEW.inicio_utc);
+END;
+
+-- Correo con forma mínima válida (algo@algo.algo) aunque el dato entre por otra vía que no sea la aplicación.
+CREATE TRIGGER IF NOT EXISTS trg_cliente_correo_ins
+BEFORE INSERT ON clientes
+WHEN NEW.correo IS NOT NULL AND NEW.correo NOT LIKE '%_@_%._%'
+BEGIN
+  SELECT RAISE(ABORT, 'correo_invalido');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_cliente_correo_upd
+BEFORE UPDATE OF correo ON clientes
+WHEN NEW.correo IS NOT NULL AND NEW.correo NOT LIKE '%_@_%._%'
+BEGIN
+  SELECT RAISE(ABORT, 'correo_invalido');
+END;
+
+-- Un servicio no se puede desactivar mientras tenga citas futuras agendadas.
+CREATE TRIGGER IF NOT EXISTS trg_servicio_desactivar
+BEFORE UPDATE OF activo ON servicios
+WHEN NEW.activo = 0 AND OLD.activo = 1
+BEGIN
+  SELECT RAISE(ABORT, 'servicio_con_citas_futuras')
+  WHERE EXISTS (SELECT 1 FROM citas c WHERE c.servicio_id = NEW.id AND c.estado = 'agendada'
+                AND c.inicio_utc > strftime('%Y-%m-%dT%H:%M:%SZ','now'));
+END;
+
+-- Una tarea siempre tiene título con contenido.
+CREATE TRIGGER IF NOT EXISTS trg_tarea_titulo_ins
+BEFORE INSERT ON tareas
+WHEN trim(NEW.titulo) = ''
+BEGIN
+  SELECT RAISE(ABORT, 'titulo_vacio');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_tarea_titulo_upd
+BEFORE UPDATE OF titulo ON tareas
+WHEN trim(NEW.titulo) = ''
+BEGIN
+  SELECT RAISE(ABORT, 'titulo_vacio');
+END;
+
+-- =====================================================================================================
+-- Vistas (se recrean en cada arranque para que una BD vieja tome la definición nueva)
+-- Zona horaria del negocio: America/Mexico_City = UTC-6 todo el año (sin horario de verano desde 2022).
+-- =====================================================================================================
+
+DROP VIEW IF EXISTS v_agenda;
+CREATE VIEW v_agenda AS
+SELECT c.id                                              AS cita_id,
+       strftime('%Y-%m-%d', c.inicio_utc, '-6 hours')    AS fecha,
+       strftime('%H:%M',    c.inicio_utc, '-6 hours')    AS hora,
+       CAST(round((julianday(c.fin_utc) - julianday(c.inicio_utc)) * 1440) AS INTEGER) AS minutos,
+       s.nombre                                          AS servicio,
+       r.nombre                                          AS atiende,
+       cl.nombre                                         AS cliente,
+       COALESCE(cl.correo, cl.telefono, '—')             AS contacto,
+       c.estado
+FROM citas c
+JOIN servicios s  ON s.id  = c.servicio_id
+JOIN recursos r   ON r.id  = c.recurso_id
+JOIN clientes cl  ON cl.id = c.cliente_id;
+
+DROP VIEW IF EXISTS v_resumen_servicios;
+CREATE VIEW v_resumen_servicios AS
+SELECT s.id                                                          AS servicio_id,
+       s.nombre                                                      AS servicio,
+       s.duracion_min,
+       s.precio,
+       COUNT(c.id)                                                   AS total_citas,
+       SUM(CASE WHEN c.estado = 'agendada'  THEN 1 ELSE 0 END)       AS agendadas,
+       SUM(CASE WHEN c.estado = 'cancelada' THEN 1 ELSE 0 END)       AS canceladas,
+       ROUND(COALESCE(SUM(CASE WHEN c.estado IN ('agendada','completada') THEN s.precio END), 0), 2)
+                                                                     AS ingreso_estimado
+FROM servicios s
+LEFT JOIN citas c ON c.servicio_id = s.id
+GROUP BY s.id;
+
+DROP VIEW IF EXISTS v_clientes_resumen;
+CREATE VIEW v_clientes_resumen AS
+SELECT cl.id                                                         AS cliente_id,
+       cl.nombre,
+       cl.correo,
+       cl.telefono,
+       COUNT(c.id)                                                   AS total_citas,
+       SUM(CASE WHEN c.estado = 'agendada' THEN 1 ELSE 0 END)        AS agendadas,
+       MIN(CASE WHEN c.estado = 'agendada' AND c.inicio_utc > strftime('%Y-%m-%dT%H:%M:%SZ','now')
+                THEN strftime('%Y-%m-%d %H:%M', c.inicio_utc, '-6 hours') END) AS proxima_cita,
+       cl.creado_en
+FROM clientes cl
+LEFT JOIN citas c ON c.cliente_id = cl.id
+GROUP BY cl.id;
+
+DROP VIEW IF EXISTS v_tareas_pendientes;
+CREATE VIEW v_tareas_pendientes AS
+SELECT id, titulo, estado, vence,
+       CASE WHEN vence IS NULL THEN NULL
+            ELSE CAST(julianday(vence) - julianday(date('now', '-6 hours')) AS INTEGER) END AS dias_restantes
+FROM tareas
+WHERE estado <> 'DONE';
