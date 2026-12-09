@@ -31,6 +31,8 @@ def autorizador(rol: str):
         raise ValueError(f"rol desconocido: {rol}")
 
     def check(accion: int, arg1, arg2, db_name, origen) -> int:
+        if accion in (sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH):   # nadie abre otros archivos desde aquí
+            return sqlite3.SQLITE_DENY
         if rol == "admin":
             return sqlite3.SQLITE_OK
         if accion == sqlite3.SQLITE_SELECT or accion == sqlite3.SQLITE_FUNCTION:

@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import argparse
 import html
+import hmac
+import secrets
 import sqlite3
 import threading
 import time
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
@@ -38,18 +40,34 @@ def dividir(sql: str) -> list[str]:
 
 class Consulta(BaseModel):
     sql: str
-    rol: str = "admin"
+    rol: str = "lector"
 
 
-def crear(db_path: str) -> FastAPI:
+def crear(db_path: str, port: int = 8001) -> FastAPI:
+    """Sólo responde a la propia página: token por arranque (incrustado en la página, que otro sitio no puede leer),
+    Host local, Origin propio y Content-Type JSON. Así otra página abierta en el navegador no puede mandar SQL."""
+    token = secrets.token_urlsafe(32)
+    hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
     conn = sqlite3.connect(db_path, check_same_thread=False, isolation_level=None)
     conn.execute("PRAGMA foreign_keys = ON")
     registrar(conn)
     lock = threading.Lock()
     api = FastAPI(title="Consola SQL")
 
+    def verificar(request: Request) -> None:
+        if request.headers.get("host", "") not in hosts:
+            raise HTTPException(403, "Host no permitido")
+        origen = request.headers.get("origin")
+        if origen is not None and origen.split("//", 1)[-1] not in hosts:
+            raise HTTPException(403, "Origen no permitido")
+        if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+            raise HTTPException(415, "Se requiere application/json")
+        if not hmac.compare_digest(request.headers.get("x-console-token", ""), token):
+            raise HTTPException(401, "Token de consola inválido")
+
     @api.post("/sql")
-    def ejecutar(q: Consulta):
+    def ejecutar(q: Consulta, request: Request):
+        verificar(request)
         resultados = []
         with lock:
             aplicar_rol(conn, q.rol)
@@ -72,9 +90,11 @@ def crear(db_path: str) -> FastAPI:
         return {"resultados": resultados, "en_transaccion": conn.in_transaction}
 
     @api.get("/", response_class=HTMLResponse)
-    def pagina():
+    def pagina(request: Request):
+        if request.headers.get("host", "") not in hosts:
+            raise HTTPException(403, "Host no permitido")
         roles = "".join(f'<option value="{r}">{r}</option>' for r in ROLES)
-        return PAGINA.replace("{{ROLES}}", roles).replace("{{DB}}", html.escape(db_path))
+        return PAGINA.replace("{{TOKEN}}", token).replace("{{ROLES}}", roles).replace("{{DB}}", html.escape(db_path))
 
     return api
 
@@ -107,7 +127,7 @@ async function ejecutar(sql, resaltar){
   sql = sql ?? ta.value; if(!sql.trim()) return; ta.value='';
   if (!resaltar && window.__hl) { const h = window.__hl; resaltar = (f, c) => c.includes(h.col) && String(f[c.indexOf(h.col)]) === String(h.val); }
   window.__hl = null;
-  const r = await (await fetch('/sql',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sql, rol:document.getElementById('rol').value})})).json();
+  const r = await (await fetch('/sql',{method:'POST',headers:{'Content-Type':'application/json','X-Console-Token':'{{TOKEN}}'},body:JSON.stringify({sql, rol:document.getElementById('rol').value})})).json();
   for (const x of r.resultados){
     let h = `<div class="st">${esc(x.sql)}</div>`;
     if (!x.ok) h += `<div class="err">Error: ${esc(x.error)}</div>`;
@@ -133,7 +153,7 @@ def main() -> None:
     p.add_argument("--port", type=int, default=8001)
     a = p.parse_args()
     import uvicorn
-    uvicorn.run(crear(a.db), host="127.0.0.1", port=a.port, log_level="warning")
+    uvicorn.run(crear(a.db, a.port), host="127.0.0.1", port=a.port, log_level="warning")
 
 
 if __name__ == "__main__":

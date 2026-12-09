@@ -388,8 +388,8 @@ cuerpo.append("<p><b>Finalidad:</b> que la aplicación lea y escriba en la base.
               tabla(busca("conectividad", "PRAGMA")))
 cuerpo.append(h(3, "6.7", "Pruebas automatizadas"))
 cuerpo.append("<p>Además de la demostración, <code>tests/test_bd.py</code> comprueba con <code>pytest</code> los disparadores, "
-              "vistas, UDF, roles, transacciones, CHECK, llaves foráneas y el CRUD del panel y de la API "
-              "(<b>11 pruebas, todas aprobadas</b>).</p>")
+              "vistas, UDF, roles, transacciones, CHECK, llaves foráneas, el CRUD del panel y de la API y que la consola SQL rechace peticiones de otros sitios "
+              "(<b>12 pruebas, todas aprobadas</b>).</p>")
 
 # ---- 7. Video
 cuerpo.append(h(2, "7", "Video demostrativo"))

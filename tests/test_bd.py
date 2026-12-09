@@ -144,3 +144,21 @@ def test_api_datos(app):
     assert r.status_code == 422 and "CHECK" in r.json()["detail"]["sqlite"]
     assert api.get("/api/admin/agenda", headers=h).status_code == 200
     assert api.get("/datos").status_code == 200
+
+
+def test_consola_rechaza_peticiones_ajenas(tmp_path):
+    from schedflow.db.consola import crear
+    from schedflow.db.database import Database
+    db = tmp_path / "c.db"
+    Database(str(db)).close()
+    c = TestClient(crear(str(db), 8001), base_url="http://127.0.0.1:8001")
+    pagina = c.get("/").text
+    token = pagina.split("'X-Console-Token':'")[1].split("'")[0]
+    ok = {"X-Console-Token": token}
+    assert c.post("/sql", json={"sql": "SELECT 1", "rol": "admin"}, headers=ok).json()["resultados"][0]["ok"]
+    assert c.post("/sql", json={"sql": "SELECT 1"}).status_code == 401                      # sin token
+    assert c.post("/sql", json={"sql": "SELECT 1"}, headers={**ok, "Origin": "http://malo.example"}).status_code == 403
+    assert c.post("/sql", content='{"sql":"SELECT 1"}', headers={**ok, "Content-Type": "text/plain"}).status_code in (415, 422)
+    r = c.post("/sql", json={"sql": "ATTACH 'x.db' AS x", "rol": "admin"}, headers=ok).json()["resultados"][0]
+    assert not r["ok"]
+    assert TestClient(crear(str(db), 8001), base_url="http://evil.example:8001").get("/").status_code == 403
