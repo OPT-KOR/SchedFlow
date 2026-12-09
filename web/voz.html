@@ -263,7 +263,7 @@ if (!SID) { SID = "app-" + Math.random().toString(36).slice(2, 10); try { sessio
 
 const S = {                     // estado de la interfaz
   phase: "idle",                // idle | listening | thinking | speaking
-  muted: false, convUntil: 0, speakingText: "", source: null, busy: false, speakId: 0,
+  muted: false, convUntil: 0, lastYou: "", lastBot: "", estado: "", speakingText: "", source: null, busy: false, speakId: 0,
   name: "Jarvis", voice: store.get("voice", null), speed: store.get("speed", 1.0),
   sens: store.get("sens", 1.0), silence: store.get("silence", 0.9),
 };
@@ -275,8 +275,18 @@ function setPhase(p, label) {
 }
 function inConversation() { return Date.now() < S.convUntil; }
 function show(you, bot) {
-  if (you !== undefined) $("you").textContent = you ? "Tú: " + you : "";
-  if (bot !== undefined) $("bot").textContent = bot || "";
+  if (you !== undefined) { $("you").textContent = you ? "Tú: " + you : ""; S.lastYou = you || ""; }
+  if (bot !== undefined) { $("bot").textContent = bot || ""; S.lastBot = bot || ""; }
+  remember();
+}
+// Lo último que se dijo vive en sessionStorage: si la ventana se recarga (p. ej. porque se cayó el dibujo),
+// la conversación se retoma en vez de empezar de cero. El estado del agente ya está en el servidor (mismo SID).
+function remember() {
+  try { sessionStorage.setItem("jarvis.ultimo", JSON.stringify({ you: S.lastYou, bot: S.lastBot, estado: S.estado, t: Date.now() })); } catch {}
+}
+function recall() {
+  try { const u = JSON.parse(sessionStorage.getItem("jarvis.ultimo") || "null");
+        return u && Date.now() - u.t < 15 * 60 * 1000 ? u : null; } catch { return null; }
 }
 
 // ======================================================================= audio: contexto, micrófono, VAD
@@ -465,6 +475,7 @@ async function sendUtterance(chunks) {
 
 // El correo dictado rara vez sale exacto: cuando Jarvis lo pide, el cursor va al cuadro de texto para escribirlo.
 function askTyping(estado) {
+  S.estado = estado || ""; remember();
   const t = $("t"), correo = !!estado && estado.endsWith("CORREO");
   t.placeholder = correo ? "Escribe tu correo y presiona Enter" : `…o escríbele a ${S.name}`;
   t.classList.toggle("ask", correo);
@@ -535,7 +546,13 @@ function pushToTalk() {
 // ======================================================================= orbe
 const cv = $("orb"), g = cv.getContext("2d");
 let W = 0, H = 0, DPR = 1;
-function resize() { DPR = Math.min(2, window.devicePixelRatio || 1); W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR; }
+// el resplandor se calcula en un lienzo a 1/4 de tamaño y se estira: desenfocar ahí cuesta ~16 veces menos
+// (la app dibuja sin GPU para no pelearse con el modelo por la memoria de video)
+const gcv = document.createElement("canvas"), gg = gcv.getContext("2d");
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR;
+  gcv.width = Math.ceil(W / 4); gcv.height = Math.ceil(H / 4);
+}
 addEventListener("resize", resize); resize();
 
 function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
@@ -576,8 +593,9 @@ function audioLevels() {
 }
 
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (dt > 0.034) { if (++slowFrames > 40) glow = false; } else slowFrames = Math.max(0, slowFrames - 1);
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
+  // sin GPU la ventana va a ~30 cuadros/s aunque no se dibuje nada: sólo se quita el resplandor si baja de ~22
+  if (raw > 0.045) { if (++slowFrames > 40) glow = false; } else slowFrames = Math.max(0, slowFrames - 1);
   const t = (now - t0) / 1000, p = PAL[S.muted ? "idle" : S.phase] || PAL.idle;
   const [lvl, bass, treb] = audioLevels();
   const ease = (a, b, k) => a + (b - a) * Math.min(1, k * dt);
@@ -636,8 +654,9 @@ function frame(now) {
     }
   }
   if (glow) {                                                         // resplandor: la misma imagen, borrosa
-    g.globalAlpha = 0.55 + cur.level * 0.3; g.filter = `blur(${Math.round(7 * DPR)}px)`;
-    g.drawImage(cv, 0, 0); g.filter = "none"; g.globalAlpha = 1;
+    gg.clearRect(0, 0, gcv.width, gcv.height); gg.filter = `blur(${Math.max(1, Math.round(1.75 * DPR))}px)`;
+    gg.drawImage(cv, 0, 0, gcv.width, gcv.height); gg.filter = "none";
+    g.globalAlpha = 0.55 + cur.level * 0.3; g.drawImage(gcv, 0, 0, W, H); g.globalAlpha = 1;
   }
   requestAnimationFrame(frame);
 }
@@ -773,7 +792,11 @@ async function boot() {
       $("start").style.display = "none"; await ctx.resume();
     }
     setPhase("idle");
-    speak(`Hola, aquí ${S.name}. Llámame por mi nombre cuando me necesites.`, 0);
+    const prev = recall();
+    if (prev && (prev.you || prev.bot)) {             // la ventana se recargó: seguir donde íbamos, sin volver a saludar
+      show(prev.you, prev.bot); askTyping(prev.estado);
+      if (prev.estado && prev.estado !== "INICIO" && prev.bot) speak("Seguimos. " + prev.bot, 12000);
+    } else speak(`Hola, aquí ${S.name}. Llámame por mi nombre cuando me necesites.`, 0);
   } catch (e) {
     setPhase("idle", "Sin micrófono: " + e.message);
   }
