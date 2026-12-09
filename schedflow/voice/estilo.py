@@ -107,7 +107,8 @@ def _servicios(m: re.Match) -> str:
 
 
 def _tareas(m: re.Match, hoy: date) -> str:
-    filas = re.findall(r"#(\d+) \[([^\]]+)\] (.+?)(?: \(vence (\d{4}-\d{2}-\d{2})\))?$", m.group(1), re.M)
+    # «(vence 2026-12-11)» o ya en palabras: «(vence el viernes 11 de diciembre)», «(vence hoy)», «(venció el …)»
+    filas = re.findall(r"#(\d+) \[([^\]]+)\] (.+?)(?: \((venci[oó] [^)]+|vence [^)]+)\))?$", m.group(1), re.M)
     if not filas:
         return m.group(0)
     estado = {"hecha": "ya está hecha", "en progreso": "va en progreso", "en revisión": "está en revisión"}
@@ -115,7 +116,8 @@ def _tareas(m: re.Match, hoy: date) -> str:
     for n, est, titulo, vence in filas[:5]:
         s = f"la {n}, {titulo}"
         if vence:
-            s += f", vence {_fecha_iso(vence, hoy)}"
+            iso = re.fullmatch(r"vence (\d{4}-\d{2}-\d{2})", vence)
+            s += f", vence {_fecha_iso(iso.group(1), hoy)}" if iso else f", {vence}"
         if est.lower() in estado:
             s += f", {estado[est.lower()]}"
         dichas.append(s)

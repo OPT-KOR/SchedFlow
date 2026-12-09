@@ -230,7 +230,7 @@ def test_fsm_audit_log(app, talk):
 # ------------------------------------------------------------------ tareas
 def test_tasks_commands_and_fsm(app, talk):
     assert "Tarea #1" in talk("t", "/tarea Comprar guantes @viernes").text
-    assert "vence 2026-10-16" in talk("t", "/tareas").text
+    assert "vence el viernes 16 de octubre" in talk("t", "/tareas").text
     assert "No se puede" in talk("t", "/estado 1 hecha").text            # TODO→DONE prohibido
     assert "En progreso" in talk("t", "/estado 1 en progreso").text
     assert "En revisión" in talk("t", "/estado #1 revision").text

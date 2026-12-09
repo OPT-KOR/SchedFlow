@@ -125,3 +125,8 @@ def test_sin_lugar_hoy_dice_el_dia_y_ofrece_el_siguiente():
 def test_tarea_guardada_con_fecha_legible():
     assert h("✅ Tarea #3 guardada «llamar al proveedor», vence el sábado 12 de diciembre.") == \
         "Listo, anoté «llamar al proveedor» para el sábado 12 de diciembre."
+
+
+def test_tareas_con_vencimiento_en_palabras():
+    txt = "Tus tareas:\n#1 [Por hacer] pagar la luz (vence el viernes 11 de diciembre)\n#2 [Por hacer] barrer (vence hoy)"
+    assert h(txt) == "Tienes 2 tareas: la 1, pagar la luz, vence el viernes 11 de diciembre; la 2, barrer, vence hoy."
