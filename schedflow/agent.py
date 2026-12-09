@@ -2461,7 +2461,8 @@ class Agent:
         Sin fecha: hoy y mañana (si preguntó disponibilidad) o los próximos 14 días (si preguntó qué tiene)."""
         rng = self._day_range(an)
         today = self.clock.now().date()
-        if rng and rng[0] == rng[1] and re.search(r"\b(libre|desocupad[oa]|ocupad[oa]|disponible)\b", an.norm):
+        dicho = an.norm + " " + normalize(an.original or "")      # la orden SFL pierde el «libre» del usuario
+        if rng and rng[0] == rng[1] and re.search(r"\b(libre|desocupad[oa]|ocupad[oa]|disponible)\b", dicho):
             return self._libre_dia(an, rng[0], st)
         d0, d1 = rng or (today, today + timedelta(days=1 if dos_dias else 14))
         citas = self.runner.bk.agenda(d0, d1)
