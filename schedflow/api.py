@@ -23,6 +23,11 @@ LOOPBACK = ("127.0.0.1", "::1", "testclient")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]", "testserver")
 
 
+def pagina(nombre: str) -> FileResponse:
+    """Las páginas siempre se revalidan: si no, la app de escritorio puede seguir mostrando una versión vieja."""
+    return FileResponse(WEB / nombre, headers={"Cache-Control": "no-cache"})
+
+
 def es_local(request: Request) -> bool:
     """Petición hecha en esta computadora: origen loopback y Host loopback (evita DNS rebinding)."""
     origen = request.client.host if request.client else ""
@@ -279,19 +284,19 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
     @api.get("/tablero", include_in_schema=False)
     @api.get("/tablero/{vista}", include_in_schema=False)
     def tablero_page(vista: str = "calendario"):
-        return FileResponse(WEB / "tablero.html")
+        return pagina("tablero.html")
 
     # ---------------------------------------------------------------- estáticos
     @api.get("/", include_in_schema=False)
     def index():
-        return FileResponse(WEB / "index.html")
+        return pagina("index.html")
 
     @api.get("/voz", include_in_schema=False)
     def voz_page():
-        return FileResponse(WEB / "voz.html")
+        return pagina("voz.html")
 
     @api.get("/admin", include_in_schema=False)
     def admin_page():
-        return FileResponse(WEB / "admin.html")
+        return pagina("admin.html")
 
     return api
