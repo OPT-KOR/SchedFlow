@@ -1128,7 +1128,7 @@ class Agent:
                         ok, err = False, "fecha_lejana"
                     if ok and flow in ("agendar", "reprogramar", "lista_espera") and \
                             not self.catalog.horario_semanal().get(dr.start.weekday()):
-                        ok, err = False, f"El {WEEKDAY_NAMES[dr.start.weekday()]} no hay servicio."   # avisar ya
+                        ok, err = False, self._cerrado(dr.start, today)   # avisar ya, con los días abiertos cercanos
                     self._log_val(st, "fecha", dr.raw, ok, err)
                     if ok:
                         setv("fecha", val)
@@ -2494,6 +2494,16 @@ class Agent:
             elif n_dias <= 2:                     # hoy/mañana: decir también el día libre
                 lines.append(f"{label[:1].upper()}{label[1:]}: nada pendiente.")
         return Reply("\n".join(lines))
+
+    def _cerrado(self, d: date, today: date) -> str:
+        """«El domingo no hay servicio. Puede ser el sábado 12 o el lunes 14 de diciembre.»"""
+        abre = self.catalog.horario_semanal()
+        txt = f"El {WEEKDAY_NAMES[d.weekday()]} no hay servicio."
+        antes = next((d - timedelta(days=i) for i in range(1, 7) if abre.get((d - timedelta(days=i)).weekday())
+                      and d - timedelta(days=i) >= today), None)
+        despues = next((d + timedelta(days=i) for i in range(1, 7) if abre.get((d + timedelta(days=i)).weekday())), None)
+        ops = [f"el {fmt_date(x)}" for x in (antes, despues) if x]
+        return txt + (f" Puede ser {' o '.join(ops)}." if ops else "")
 
     def _libre_dia(self, an: Analysis, d: date, st: dict | None) -> Reply:
         """«¿tengo libre el viernes en la tarde?»: sí/no según las citas de esa franja (las tareas no ocupan hora)."""
