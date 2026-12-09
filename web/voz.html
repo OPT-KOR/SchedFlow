@@ -91,6 +91,10 @@
   #anim .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2));
     transform: scaleX(0); transform-origin: left; animation: an-bar 2.2s linear forwards; }
   @keyframes an-bar { to { transform: scaleX(1); } }
+  /* esperando a que la acción termine: la escena se repite y la barra avanza sin llegar al final */
+  #anim .sc.loop * { animation-iteration-count: infinite; }
+  #anim .bar i.wait { animation: an-wait 9s cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+  @keyframes an-wait { to { transform: scaleX(.9); } }
 
   /* el robot (común a todas las escenas) */
   #anim .fb { transform-box: fill-box; transform-origin: center; }
@@ -429,18 +433,73 @@ const ESCENAS = {
     </g></g></g>` },
 };
 
-function playAnim(kind) {
+const ANIM_MS = 2400;                                   // un ciclo de escena (las @keyframes duran 2.4 s)
+function clearAnimTimers() { ["animDone", "animHide", "animClear", "animLoop"].forEach((k) => clearTimeout(S[k])); }
+// wait=true: el usuario acaba de confirmar y la acción aún se ejecuta → la escena se repite en bucle y la barra
+// avanza hasta ~90 %; finishAnim() la cierra al llegar el resultado. Sin wait: escena de una vez, como antes.
+function playAnim(kind, wait = false) {
   const sc = ESCENAS[kind], el = $("anim");
   if (!sc) return;
-  clearTimeout(S.animDone); clearTimeout(S.animHide); clearTimeout(S.animClear);
+  clearAnimTimers();
   el.classList.remove("on");
-  el.innerHTML = `<svg class="sc k-${kind}" viewBox="0 0 360 200" role="img">${sc.svg()}</svg>
-    <div class="cap"><span class="lbl">${sc.txt}</span><div class="bar"><i></i></div></div>`;
+  el.innerHTML = `<svg class="sc k-${kind}${wait ? " loop" : ""}" viewBox="0 0 360 200" role="img">${sc.svg()}</svg>
+    <div class="cap"><span class="lbl">${sc.txt}</span><div class="bar"><i${wait ? ' class="wait"' : ""}></i></div></div>`;
   void el.offsetWidth;                                   // reinicia la transición de entrada
   el.classList.add("on");
-  S.animDone = setTimeout(() => { const l = el.querySelector(".lbl"); l.textContent = "✓ " + sc.fin; l.classList.add("ok"); }, 2250);
-  S.animHide = setTimeout(() => el.classList.remove("on"), 3600);
-  S.animClear = setTimeout(() => { el.innerHTML = ""; }, 3900);
+  S.anim = { kind, t0: performance.now(), wait };
+  if (!wait) endAnim(sc, 2250);
+}
+function endAnim(sc, ms) {
+  const el = $("anim");
+  S.animDone = setTimeout(() => { const l = el.querySelector(".lbl"); if (l) { l.textContent = "✓ " + sc.fin; l.classList.add("ok"); } }, ms);
+  S.animHide = setTimeout(() => { el.classList.remove("on"); S.anim = null; }, ms + 1350);
+  S.animClear = setTimeout(() => { el.innerHTML = ""; }, ms + 1650);
+}
+// llegó el resultado: si la escena estaba en bucle, termina el ciclo en curso (sin cortes) y luego la palomita
+function finishAnim(kind) {
+  const a = S.anim;
+  if (!kind) return cancelAnim();
+  if (!a || !a.wait || a.kind !== kind) return playAnim(kind);
+  a.wait = false;
+  clearAnimTimers();
+  const el = $("anim"), svg = el.querySelector("svg"), bar = el.querySelector(".bar i");
+  const t = performance.now() - a.t0, rest = t < ANIM_MS ? ANIM_MS - t : ANIM_MS - (t % ANIM_MS);
+  S.animLoop = setTimeout(() => svg && svg.classList.remove("loop"), Math.max(0, rest - 40));
+  if (bar) {                                             // la barra parte de donde iba y llega a 100 % con la palomita
+    const from = getComputedStyle(bar).transform;
+    bar.classList.remove("wait"); bar.style.animation = "none"; bar.style.transform = from;
+    void bar.offsetWidth;
+    bar.style.transition = `transform ${Math.max(200, rest - 150)}ms cubic-bezier(0.23, 1, 0.32, 1)`;
+    bar.style.transform = "scaleX(1)";
+  }
+  endAnim(ESCENAS[kind], Math.max(200, rest - 150));
+}
+// se anticipó la escena pero la acción no salió (horario ocupado, error…): se retira sin palomita
+function cancelAnim() {
+  if (!S.anim || !S.anim.wait) return;
+  clearAnimTimers(); S.anim = null;
+  const el = $("anim"); el.classList.remove("on");
+  S.animClear = setTimeout(() => { el.innerHTML = ""; }, 300);
+}
+// Respuesta NDJSON en dos tiempos: {"anticipo": "agendar"} en cuanto se confirma, luego el resultado.
+async function readTwoStep(r) {
+  if (!r.ok || !(r.headers.get("content-type") || "").includes("ndjson")) {
+    const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.status); return d;
+  }
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let buf = "", last = null;
+  const take = (line) => { if (!line.trim()) return; const o = JSON.parse(line);
+    if (o.anticipo) { playAnim(o.anticipo, true); setPhase("thinking", "Haciéndolo…"); } else last = o; };
+  for (;;) {
+    const { value, done } = await rd.read();
+    if (value) buf += dec.decode(value, { stream: true });
+    let i; while ((i = buf.indexOf("\n")) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); }
+    if (done) break;
+  }
+  take(buf);
+  if (!last) throw new Error("respuesta incompleta");
+  if (last.error) throw new Error(last.error);
+  return last;
 }
 
 // ======================================================================= conversación
@@ -451,11 +510,10 @@ async function sendUtterance(chunks) {
   S.busy = true;
   if (!wasSpeaking) setPhase("thinking");
   try {
-    const q = new URLSearchParams({ session_id: SID, modo, hablando: wasSpeaking ? S.speakingText.slice(0, 1800) : "" });
+    const q = new URLSearchParams({ session_id: SID, modo, hablando: wasSpeaking ? S.speakingText.slice(0, 1800) : "", stream: 1 });
     const r = await fetch("/api/voz/escuchar?" + q, { method: "POST", body: toWav16k(chunks),
                                                       headers: { "Content-Type": "audio/wav" } });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || r.status);
+    const d = await readTwoStep(r);
     if (d.ignorado) {
       $("hint").textContent = d.motivo === "sin_nombre" && d.oido ? `(oí «${d.oido}», pero no dijiste «${S.name}»)` : "";
       if (!wasSpeaking) setPhase("idle");
@@ -465,11 +523,11 @@ async function sendUtterance(chunks) {
     if (wasSpeaking) stopSpeaking();
     let say = applyAction(d.accion, d.respuesta);
     if (d.accion === "ver") { show(d.oido, say); say = await look(); }
-    show(d.oido, say); askTyping(d.estado); if (d.animacion) playAnim(d.animacion);
+    show(d.oido, say); askTyping(d.estado); if (d.animacion || S.anim) finishAnim(d.animacion);
     S.busy = false;
     await speak(say, d.terminar ? 0 : 12000);
   } catch (e) {
-    show(undefined, "No pude procesar el audio: " + e.message); setPhase("idle");
+    cancelAnim(); show(undefined, "No pude procesar el audio: " + e.message); setPhase("idle");
   } finally { S.busy = false; }
 }
 
@@ -485,14 +543,13 @@ function askTyping(estado) {
 async function sendText(text) {
   stopSpeaking(); setPhase("thinking"); show(text, "");
   try {
-    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+    const r = await fetch("/api/chat?stream=1", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: SID, message: text }) });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.detail || r.status);
+    const d = await readTwoStep(r);
     let say = applyAction(d.accion, d.texto);
     if (d.accion === "ver") { show(undefined, say); say = await look(); }
-    show(undefined, say); askTyping(d.estado); if (d.animacion) playAnim(d.animacion); await speak(say, 12000);
-  } catch (e) { show(undefined, "Error: " + e.message); setPhase("idle"); }
+    show(undefined, say); askTyping(d.estado); if (d.animacion || S.anim) finishAnim(d.animacion); await speak(say, 12000);
+  } catch (e) { cancelAnim(); show(undefined, "Error: " + e.message); setPhase("idle"); }
 }
 
 // Habla «en streaming»: el servidor parte la respuesta en frases; se sintetizan en cadena (una petición a la vez) y

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from ..agent import Agent
 from .loop import VoiceSession
+from .stt import normalize_spoken
 from .wake import WakeWord, _plain
 
 MODES = ("despertar", "conversacion", "interrupcion")
@@ -107,8 +108,8 @@ class VoiceService:
                 pass
         return out
 
-    def _handle_heard(self, sid: str, heard: str, mode: str = "despertar", speaking: str = "") -> dict:
-        vs = self._session(sid)
+    def _route(self, vs: VoiceSession, heard: str, mode: str, speaking: str) -> tuple[dict, str | None]:
+        """Reglas del nombre/eco: (respuesta base, lo que hay que mandar al agente o None si no se le manda nada)."""
         if mode not in MODES:
             mode = "despertar"
         if mode == "despertar" and vs.estado != "INICIO":   # hay un flujo abierto: no exigir el nombre
@@ -116,19 +117,31 @@ class VoiceService:
         out = {"oido": heard, "modo": mode, "activado": False, "ignorado": False, "respuesta": None,
                "estado": vs.estado, "correo": None, "terminar": False, "accion": None, "animacion": None}
         if not heard.strip():
-            return {**out, "ignorado": True, "motivo": "silencio"}
+            return {**out, "ignorado": True, "motivo": "silencio"}, None
         w = self.wake.detect(heard)
         if mode == "interrupcion":
             if is_echo(heard, speaking):          # aunque traiga el nombre: es el asistente oyéndose a sí mismo
-                return {**out, "ignorado": True, "motivo": "eco"}
+                return {**out, "ignorado": True, "motivo": "eco"}, None
             if not w.found:
-                return {**out, "ignorado": True, "motivo": "sin_nombre"}
+                return {**out, "ignorado": True, "motivo": "sin_nombre"}, None
         elif mode == "despertar" and not w.found:
-            return {**out, "ignorado": True, "motivo": "sin_nombre"}
+            return {**out, "ignorado": True, "motivo": "sin_nombre"}, None
         out["activado"] = w.found
         request = w.rest if w.found else heard
         if not request.strip():
-            return {**out, "respuesta": "¿Sí? Dime."}
+            return {**out, "respuesta": "¿Sí? Dime."}, None
+        return out, request
+
+    def anticipar(self, sid: str, heard: str, mode: str = "despertar", speaking: str = "") -> str | None:
+        """La animación que saldrá si esto confirma una acción pendiente (ver Agent.anticipar). No ejecuta nada."""
+        _, request = self._route(self._session(sid), heard, mode, speaking)
+        return self.agent.anticipar(sid, normalize_spoken(request)) if request else None
+
+    def _handle_heard(self, sid: str, heard: str, mode: str = "despertar", speaking: str = "") -> dict:
+        vs = self._session(sid)
+        out, request = self._route(vs, heard, mode, speaking)
+        if request is None:
+            return out
         with self._lock:
             text, done = vs.turn_text(request)
         return {**out, "respuesta": text, "estado": vs.estado, "correo": vs._last_email, "terminar": done,

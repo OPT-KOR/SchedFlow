@@ -329,6 +329,27 @@ class Agent:
                         extract_name(text), svc, self.catalog.match_resource(text), afd, bare, fixes)
 
     # ============================================================ API pública
+    def anticipar(self, sesion: str, text: str) -> str | None:
+        """Si el mensaje confirma («sí») una acción pendiente, la animación que saldrá — SIN ejecutar ni guardar nada.
+        Así la app arranca la escena en cuanto el usuario confirma, no cuando termina de sincronizar el calendario.
+        Es sólo un aviso: si la acción luego falla, la app retira la escena."""
+        try:
+            with self.lock:
+                st = self._load(sesion)
+                pend = st["pend"] or {}
+                anim = ANIMACIONES.get(pend.get("tool"))
+                if st["estado"] != "CONFIRMACION" or not st["flujo"] or not anim:
+                    return None
+                if anim == "palomear" and (pend.get("args") or {}).get("estado") != "DONE":
+                    return None
+                an = self._analyze((text or "").strip(), st)
+                if an.afd.intent != Intent.AFIRMAR:
+                    return None
+                changed, errs = self._fill(json.loads(json.dumps(st, default=str)), an)   # en una copia
+                return None if (changed or errs) else anim      # «sí, pero a las 5» vuelve a pedir confirmación
+        except Exception:
+            return None
+
     def handle(self, sesion: str, text: str) -> Reply:
         with self.lock:
             st = self._load(sesion)

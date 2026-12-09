@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import json
 import os
 import re
 import time
@@ -10,7 +11,7 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from .agent import OWNER_PREFIXES, animacion_de
@@ -21,6 +22,21 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 SESSION_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 LOOPBACK = ("127.0.0.1", "::1", "testclient")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]", "testserver")
+
+
+def en_dos_tiempos(anticipo, resultado) -> StreamingResponse:
+    """NDJSON: primero {"anticipo": animación} si el mensaje confirma una acción (la app arranca la escena ya),
+    luego el resultado completo cuando la acción termina (calendario, Notion, correo…)."""
+    def gen():
+        anim = anticipo()
+        if anim:
+            yield json.dumps({"anticipo": anim}) + "\n"
+        try:
+            out = resultado()
+        except Exception as e:                       # ya se mandaron encabezados: el error va en el cuerpo
+            out = {"error": str(e) or type(e).__name__}
+        yield json.dumps(out, ensure_ascii=False, default=str) + "\n"
+    return StreamingResponse(gen(), media_type="application/x-ndjson")
 
 
 def pagina(nombre: str) -> FileResponse:
@@ -110,7 +126,7 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
                 "llm": app.agent.llm_mode}
 
     @api.post("/api/chat")
-    def chat(body: ChatIn, request: Request):
+    def chat(body: ChatIn, request: Request, stream: bool = Query(False)):
         sesion_permitida(request, body.session_id)
         q = hits[body.session_id]
         now = time.monotonic()
@@ -119,11 +135,15 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
         if len(q) >= rate_per_min:
             raise HTTPException(429, "Demasiados mensajes; espera un momento.")
         q.append(now)
-        r = app.agent.handle(body.session_id, body.message)
-        if voz is not None:
-            voz.sync_estado(body.session_id, r.estado)
-        return {"texto": r.text, "flujo": r.flujo, "estado": r.estado, "intent": r.intent, "accion": r.accion,
-                "animacion": animacion_de(r.trace)}
+        def resultado():
+            r = app.agent.handle(body.session_id, body.message)
+            if voz is not None:
+                voz.sync_estado(body.session_id, r.estado)
+            return {"texto": r.text, "flujo": r.flujo, "estado": r.estado, "intent": r.intent, "accion": r.accion,
+                    "animacion": animacion_de(r.trace)}
+        if stream:
+            return en_dos_tiempos(lambda: app.agent.anticipar(body.session_id, body.message), resultado)
+        return resultado()
 
     # ---------------------------------------------------------------- visión local («¿qué ves?»)
     from .bootstrap import ROOT as _ROOT
@@ -164,16 +184,21 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
 
     @api.post("/api/voz/escuchar")
     async def voz_escuchar(request: Request, session_id: str = Query(..., max_length=64),
-                           modo: str = Query("despertar"), hablando: str = Query("", max_length=2000)):
+                           modo: str = Query("despertar"), hablando: str = Query("", max_length=2000),
+                           stream: bool = Query(False)):
         v = need_voice()
         sesion_permitida(request, session_id)
         wav = await request.body()
         if not wav or len(wav) > 4_000_000:   # ~2 min de audio a 16 kHz
             raise HTTPException(413, "Audio vacío o demasiado largo")
         try:
-            return v.listen(session_id, wav, modo, hablando)
+            if not stream:
+                return v.listen(session_id, wav, modo, hablando)
+            heard = v.transcribe(wav, v._session(session_id).estado)
         except ValueError as e:
             raise HTTPException(422, str(e))
+        return en_dos_tiempos(lambda: v.anticipar(session_id, heard, modo, hablando),
+                              lambda: v.handle_heard(session_id, heard, modo, hablando))
 
     @api.post("/api/voz/hablar")
     def voz_hablar(body: HablarIn):
