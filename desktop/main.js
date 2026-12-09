@@ -27,6 +27,18 @@ const setupLog = fs.createWriteStream(path.join(DATA, "setup.log"), { flags: "a"
 const log = (t) => setupLog.write(`${new Date().toISOString()} ${t}\n`);
 
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+
+// Si Windows reinicia el controlador de video (p. ej. al conectar/quitar un monitor) se cae el proceso de GPU
+// y la ventana queda en blanco: el orbe y el fondo no se vuelven a pintar. Recargar la página lo arregla
+// (la sesión vive en sessionStorage, así que la conversación sigue). Una vez cada 5 s como mucho.
+let lastRecover = 0;
+function recover(why) {
+  if (!win || win.isDestroyed() || Date.now() - lastRecover < 5000) return;
+  log(`ventana recargada: ${why}`);
+  lastRecover = Date.now();
+  setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 800);
+}
+app.on("child-process-gone", (_e, d) => { if (d.type === "GPU") recover(`GPU ${d.reason}`); });
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
@@ -132,6 +144,7 @@ async function createWindow() {
   // enlaces externos (catálogo de voces) en el navegador del sistema
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(BASE)) { e.preventDefault(); shell.openExternal(url); } });
+  win.webContents.on("render-process-gone", (_e, d) => { if (d.reason !== "clean-exit") recover(`página ${d.reason}`); });
   win.webContents.on("before-input-event", (e, input) => {
     if (input.type === "keyDown" && input.key === "F12") win.webContents.toggleDevTools();
     if (input.type === "keyDown" && input.key === "F5") win.webContents.reload();
