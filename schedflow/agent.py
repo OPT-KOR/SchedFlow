@@ -166,7 +166,8 @@ TITLE_DATE_RE = re.compile(r"(?i)(?:^|\s)(?:para\s+|el\s+|este\s+|antes\s+del?\s
                            r"la\s+pr[oó]xima\s+semana|\d{1,2}\s+de\s+[a-zé]+)(?=[\s.,;:!]|$)[.,;:!]?")
 # «agenda una cita mañana y agrega una tarea…»: dos órdenes en una frase
 SPLIT_RE = re.compile(r"(?i)[,;]?\s+y\s+(?:tambi[eé]n\s+)?(?=(?:agr[eé]ga(?:me|r|le)?|agregue|an[oó]ta(?:me)?|ap[uú]nta(?:me)?|"
-                      r"recu[eé]rdame|ag[eé]nda(?:me)?|cr[eé]a|p[oó]n(?:me)?|b[oó]rra|cancela|guarda)\b)")
+                      r"recu[eé]rdame|ag[eé]nda(?:me)?|cr[eé]a|p[oó]n(?:me)?|b[oó]rra|cancela|guarda)\b"
+                      r"|(?:qu[eé]|cu[aá]ntas|cu[aá]les)\s+(?:tengo|tareas|citas|pendientes|me\s+falta))")
 TITLE_TIME_RE = re.compile(r"(?i)\s*\b(?:para\s+|a\s+)?las?\s+(?:\d{1,2}(?::\d{2})?|una|dos|tres|cuatro|cinco|seis|siete|"
                            r"ocho|nueve|diez|once|doce)(?:\s+y\s+(?:media|cuarto))?(?:\s*(?:am|pm|de\s+la\s+(?:ma[nñ]ana|"
                            r"tarde|noche)))?\b")
@@ -2460,6 +2461,8 @@ class Agent:
         Sin fecha: hoy y mañana (si preguntó disponibilidad) o los próximos 14 días (si preguntó qué tiene)."""
         rng = self._day_range(an)
         today = self.clock.now().date()
+        if rng and rng[0] == rng[1] and re.search(r"\b(libre|desocupad[oa]|ocupad[oa]|disponible)\b", an.norm):
+            return self._libre_dia(an, rng[0], st)
         d0, d1 = rng or (today, today + timedelta(days=1 if dos_dias else 14))
         citas = self.runner.bk.agenda(d0, d1)
         tareas = [t for t in self.tasks.listar() if t["vence"] and d0.isoformat() <= t["vence"] <= d1.isoformat()]
@@ -2491,6 +2494,25 @@ class Agent:
             elif n_dias <= 2:                     # hoy/mañana: decir también el día libre
                 lines.append(f"{label[:1].upper()}{label[1:]}: nada pendiente.")
         return Reply("\n".join(lines))
+
+    def _libre_dia(self, an: Analysis, d: date, st: dict | None) -> Reply:
+        """«¿tengo libre el viernes en la tarde?»: sí/no según las citas de esa franja (las tareas no ocupan hora)."""
+        from .automata.vocab import PARTE_DIA_RANGOS
+        parte = an.trans.parte_dia
+        desde, hasta = PARTE_DIA_RANGOS.get(parte, ("00:00", "24:00"))
+        franja = self._day_label(d) + ({"manana": " en la mañana", "tarde": " en la tarde", "noche": " en la noche"}
+                                       .get(parte, ""))
+        Franja = franja[:1].upper() + franja[1:]
+        if not self.catalog.horario_semanal().get(d.weekday()):
+            return Reply(f"{Franja} no hay servicio: lo tienes libre, pero no se puede agendar ese día.")
+        citas = [c for c in self.runner.bk.agenda(d, d) if desde <= c["hora"][:5] < hasta]
+        if not citas:
+            if st is not None:
+                st["ipend"] = {"flow": "agendar", "text": "agendar " + an.text}
+            return Reply(f"Sí, {franja} lo tienes libre. ¿Quieres agendar algo?")
+        ocup = "; ".join(f"{fmt_hhmm(c['hora'])} — {R.etiqueta_cita(c['servicio'], c.get('notas'))}" for c in citas)
+        return Reply(f"{Franja} tienes {len(citas)} cita{'s' if len(citas) > 1 else ''}: {ocup}. "
+                     f"Fuera de eso estás libre.")
 
     def _list_tasks(self, incluir_hechas: bool = False, rango: tuple[date, date] | None = None) -> Reply:
         res = self.runner.call("-", "listar_tareas", {"incluir_hechas": incluir_hechas})

@@ -351,3 +351,16 @@ def test_muevela_una_hora_mas_tarde_usa_la_ultima_cita():
     assert a.agent._mover_relativo(st, "agenda una llamada en dos horas") == "agenda una llamada en dos horas"
     st["mem"].pop("ultima_cita")
     assert a.agent._mover_relativo(st, "muévela una hora más tarde") == "muévela una hora más tarde"
+
+
+def test_tengo_libre_en_la_tarde_responde_si_o_no():
+    a = _agente("ACLARAR AMBIGUO")
+    r = a.agent.handle("app-lt", "tengo libre el viernes en la tarde?")
+    assert r.text.startswith("Sí, el viernes") and "en la tarde lo tienes libre" in r.text
+    assert "no hay servicio" in a.agent.handle("app-lt2", "estoy libre el domingo?").text
+
+
+def test_consulta_compuesta_agenda_y_tareas():
+    a = _agente("ACLARAR AMBIGUO")
+    r = a.agent.handle("app-cc", "qué tengo mañana y qué tareas me faltan")
+    assert "mañana" in r.text and "Ahora lo otro que me pediste" in r.text
