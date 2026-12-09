@@ -400,3 +400,10 @@ def test_dos_citas_avisa_que_son_dos():
     a = _agente("ACLARAR AMBIGUO")
     r = a.agent.handle("app-2a", "agenda una reunión con Ana el lunes a las 10 y una llamada con Luis el martes a las 11")
     assert r.text.startswith("Son dos: primero la reunión y luego la llamada.")
+
+
+def test_hoy_vacio_ofrece_agendar_y_el_si_empieza():
+    a = _agente("ACLARAR AMBIGUO")
+    r = a.agent.handle("app-hv", "qué tengo hoy")
+    assert r.text == "No tienes nada pendiente para hoy. ¿Quieres agendar algo?"
+    assert a.agent._load("app-hv")["flujo"] is None and a.agent._load("app-hv")["ipend"]["flow"] == "agendar"

@@ -568,7 +568,7 @@ class Agent:
             if st["flujo"]:
                 self._fsm(st, "ABORTAR")
                 self._end_flow(st)
-            return self._agenda(an)
+            return self._agenda(an, st=st)
         # «¿qué disponibilidad hay?» dicho por el dueño (sin nada en proceso) = «¿qué tengo ocupado?».
         # Dentro de un agendado sí se muestran horarios libres: el dueño puede estar agendando a un cliente.
         if intent == Intent.CONSULTAR_DISP and self._is_owner(st) and not st["flujo"]:
@@ -2499,7 +2499,9 @@ class Agent:
                     st["ipend"] = {"flow": "agendar", "text": "agendar " + an.text}
                     return Reply(f"{self._day_label(d0)[:1].upper()}{self._day_label(d0)[1:]} lo tienes libre: no hay "
                                  f"nada pendiente. ¿Quieres agendar algo para ese día?")
-                return Reply(f"No tienes nada pendiente para {self._day_label(d0)}.")
+                if st is not None:                       # «sí» → empieza a agendar ese día
+                    st["ipend"] = {"flow": "agendar", "text": "agendar " + an.text}
+                return Reply(f"No tienes nada pendiente para {self._day_label(d0)}. ¿Quieres agendar algo?")
             if n_dias == 2 and d0 == today:
                 return Reply("No tienes nada pendiente ni hoy ni mañana.")
             return Reply(f"No tienes nada pendiente del {fmt_date(d0)} al {fmt_date(d1)}." if rng else
@@ -2555,5 +2557,5 @@ class Agent:
                 return Reply(f"No tienes tareas para el {fmt_date(rango[0])}.")
             return Reply("No tienes tareas guardadas." if incluir_hechas else "No tienes tareas pendientes. 🎉")
         return Reply("Tus tareas:\n" + "\n".join(
-            f"#{t['id']} [{ESTADO_LABEL[t['estado']]}] {t['titulo']}" + (f" (vence {t['vence']})" if t["vence"] else "")
+            f"#{t['id']} [{ESTADO_LABEL[t['estado']]}] {t['titulo']}" + self._vence_txt(t)
             for t in ts))
