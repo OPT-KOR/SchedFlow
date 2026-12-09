@@ -13,12 +13,30 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
-from .agent import animacion_de
+from .agent import OWNER_PREFIXES, animacion_de
 from .analysis import analyze_text
 from .bootstrap import App
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 SESSION_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
+LOOPBACK = ("127.0.0.1", "::1", "testclient")
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]", "testserver")
+
+
+def es_local(request: Request) -> bool:
+    """Petición hecha en esta computadora: origen loopback y Host loopback (evita DNS rebinding)."""
+    origen = request.client.host if request.client else ""
+    host = (request.headers.get("host") or "").lower()
+    host = host.rsplit(":", 1)[0] if not host.endswith("]") else host
+    return origen in LOOPBACK and host in LOCAL_HOSTS
+
+
+def sesion_permitida(request: Request, sesion: str) -> None:
+    """Las sesiones del dueño (app-, voz, cli) ven su agenda y su contacto: sólo desde esta computadora."""
+    if not SESSION_RE.match(sesion):
+        raise HTTPException(422, "session_id inválido")
+    if sesion.startswith(OWNER_PREFIXES) and not es_local(request):
+        raise HTTPException(403, "Esa sesión sólo se puede usar desde la computadora del dueño.")
 
 
 class ChatIn(BaseModel):
@@ -87,9 +105,8 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
                 "llm": app.agent.llm_mode}
 
     @api.post("/api/chat")
-    def chat(body: ChatIn):
-        if not SESSION_RE.match(body.session_id):
-            raise HTTPException(422, "session_id inválido")
+    def chat(body: ChatIn, request: Request):
+        sesion_permitida(request, body.session_id)
         q = hits[body.session_id]
         now = time.monotonic()
         while q and now - q[0] > 60:
@@ -144,8 +161,7 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
     async def voz_escuchar(request: Request, session_id: str = Query(..., max_length=64),
                            modo: str = Query("despertar"), hablando: str = Query("", max_length=2000)):
         v = need_voice()
-        if not SESSION_RE.match(session_id):
-            raise HTTPException(422, "session_id inválido")
+        sesion_permitida(request, session_id)
         wav = await request.body()
         if not wav or len(wav) > 4_000_000:   # ~2 min de audio a 16 kHz
             raise HTTPException(413, "Audio vacío o demasiado largo")
@@ -230,8 +246,7 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
     # ---------------------------------------------------------------- tablero en vivo (sin internet)
     def solo_local(request: Request) -> None:
         """El tablero muestra la agenda del dueño: sólo se sirve a la propia máquina (127.0.0.1 / ::1)."""
-        host = request.client.host if request.client else ""
-        if host not in ("127.0.0.1", "::1", "localhost", "testclient"):
+        if not es_local(request):
             raise HTTPException(403, "El tablero sólo se abre desde esta computadora.")
 
     @api.get("/api/tablero", dependencies=[Depends(solo_local)])

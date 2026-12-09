@@ -20,3 +20,18 @@ def test_tablero_da_citas_de_la_semana_y_tareas():
 def test_tablero_solo_desde_esta_computadora():
     c = TestClient(create_api(mk(), voice=False), client=("192.168.1.50", 5000))
     assert c.get("/api/tablero").status_code == 403
+
+
+def test_tablero_rechaza_host_ajeno_dns_rebinding():
+    c = TestClient(create_api(mk(), voice=False))
+    assert c.get("/api/tablero", headers={"host": "atacante.example:8000"}).status_code == 403
+    assert c.get("/api/tablero", headers={"host": "127.0.0.1:8000"}).status_code == 200
+
+
+def test_sesion_del_dueno_solo_desde_esta_computadora():
+    fuera = TestClient(create_api(mk(), voice=False), client=("192.168.1.50", 5000))
+    for sid in ("app-x", "voz", "cli-1"):
+        assert fuera.post("/api/chat", json={"session_id": sid, "message": "qué tengo hoy"}).status_code == 403
+    assert fuera.post("/api/chat", json={"session_id": "web-1", "message": "hola"}).status_code == 200
+    local = TestClient(create_api(mk(), voice=False))
+    assert local.post("/api/chat", json={"session_id": "app-x", "message": "hola"}).status_code == 200
