@@ -377,3 +377,26 @@ def test_cliente_no_ve_las_tareas_del_dueno():
     st = a.agent._load("web-cliente")
     an = a.agent._analyze("cuántas tareas me faltan", st)
     assert a.agent._asistente(st, an, {}) is None
+
+
+def test_sin_dia_ni_hora_pregunta_las_dos_cosas_juntas():
+    a = _agente("ACLARAR AMBIGUO")
+    a.agent.handle("app-dh", "agenda una cita para el dentista")
+    st = a.agent._load("app-dh")
+    assert st["estado"] == "PEDIR_FECHA" and a.agent._prompt(st, "fecha") == "¿Qué día y a qué hora?"
+    r = a.agent.handle("app-dh", "el jueves")
+    assert r.estado == "PEDIR_HORA"                     # dijo sólo el día: ahora pide la hora
+
+
+def test_fuera_de_horario_dice_hasta_que_hora_se_atiende():
+    a = _agente("ACLARAR AMBIGUO")
+    for t in ["agenda una llamada hoy a las 8 de la noche para hablar con Luis", "hablar con Luis",
+              "ana@correo.com", "Ana López", "sí"]:
+        r = a.agent.handle("app-fh", t)
+    assert r.text.startswith("A las 8:00 pm ya es fuera de horario: hoy se atiende hasta las")
+
+
+def test_dos_citas_avisa_que_son_dos():
+    a = _agente("ACLARAR AMBIGUO")
+    r = a.agent.handle("app-2a", "agenda una reunión con Ana el lunes a las 10 y una llamada con Luis el martes a las 11")
+    assert r.text.startswith("Son dos: primero la reunión y luego la llamada.")

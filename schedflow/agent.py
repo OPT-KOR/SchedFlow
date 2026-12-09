@@ -441,12 +441,17 @@ class Agent:
         if not st["flujo"]:
             text = self._mover_relativo(st, text)  # «muévela una hora más tarde» → orden de reprogramar
         text = self._tiempo_relativo(text)         # «en dos horas» → «hoy a las 4:15 pm»
+        aviso = ""
         if not st["flujo"]:
             parts = SPLIT_RE.split(text, maxsplit=1)
             # «agenda una reunión el lunes… y una llamada el martes…»: la segunda cita no repite el verbo
             otra = re.split(r"(?i)\s+y\s+(?=(?:una|otra)\s+(?:cita|reuni[oó]n|llamada|junta)\b)", text, maxsplit=1)
             if len(parts) != 2 and len(otra) == 2 and re.match(r"(?i)\s*(?:oye\s+)?ag[eé]nd", text):
                 parts = [otra[0], "agenda " + otra[1]]
+                tipos = [normalize(x) for x in re.findall(r"(?i)\b(cita|reuni[oó]n|llamada|junta)\b", text)[:2]]
+                nombre = {"cita": "cita", "reunion": "reunión", "llamada": "llamada", "junta": "junta"}
+                if len(tipos) == 2:
+                    aviso = f"Son dos: primero la {nombre[tipos[0]]} y luego la {nombre[tipos[1]]}. "
             if len(parts) == 2 and len(parts[0].split()) >= 2 and len(parts[1].split()) >= 2:
                 st["mem"]["cola"] = [parts[1].strip()]
                 text = parts[0].strip(" ,;")
@@ -459,6 +464,8 @@ class Agent:
         rep = self._route(st, an, trace)
         rep.intent = rep.intent or trace.get("final") or intent.value
         rep.trace = trace | rep.trace
+        if aviso and st["mem"].get("cola"):
+            rep.text = aviso + rep.text
         return rep
 
     # ============================================================ ruidos (tos, estornudo, risa)
@@ -1308,6 +1315,9 @@ class Agent:
             ctx["el_servicio"] = ("el " if normalize(sv).endswith("o") else "la ") + sv.lower()
         if slot == "hora":
             ctx["sugerencia_hora"] = self._hora_hint(st)
+        if slot == "fecha" and st["flujo"] == "agendar" and not st["slots"].get("hora") \
+                and not st["slots"].get("parte_dia") and not st["slots"].get("recurrencia"):
+            return "¿Qué día y a qué hora?"          # falta todo: una sola pregunta, no dos seguidas
         return R.PREGUNTAS[slot](ctx)
 
     def _hora_hint(self, st: dict) -> str | None:
@@ -1472,8 +1482,16 @@ class Agent:
         motivo = "Ese horario no está disponible."
         if s.get("fecha"):                       # «el domingo»: decir POR QUÉ no se puede (no abre ese día)
             wd = date.fromisoformat(s["fecha"]).weekday()
-            if not self.catalog.horario_semanal().get(wd):
+            tramos = self.catalog.horario_semanal().get(wd)
+            if not tramos:
                 motivo = f"El {WEEKDAY_NAMES[wd]} no hay servicio."
+            elif s.get("hora"):                  # «en dos horas» que cae a las 8 pm: decir que ya cerramos
+                h = s["hora"][:5]
+                dia = self._dia_relativo(date.fromisoformat(s["fecha"]))
+                if h >= tramos[-1][1]:
+                    motivo = f"A las {fmt_hhmm(h)} ya es fuera de horario: {dia} se atiende hasta las {fmt_hhmm(tramos[-1][1])}."
+                elif h < tramos[0][0]:
+                    motivo = f"A las {fmt_hhmm(h)} todavía no abrimos: {dia} se atiende desde las {fmt_hhmm(tramos[0][0])}."
         return Reply(prefix + f"{motivo} Opciones cercanas:\n{R.alternativas(alts, self._multi())}\n"
                      "Responde con el número, dime otra fecha/hora, o escribe «lista de espera».")
 
