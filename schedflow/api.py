@@ -227,6 +227,45 @@ def create_api(app: App, admin_key: str | None = None, rate_per_min: int = 30, v
         return app.runner.call("admin", "reprogramar_lote", {"recurso_id": body.recurso_id, "fecha": body.fecha.isoformat(),
                                                              "motivo": body.motivo})
 
+    # ---------------------------------------------------------------- tablero en vivo (sin internet)
+    def solo_local(request: Request) -> None:
+        """El tablero muestra la agenda del dueño: sólo se sirve a la propia máquina (127.0.0.1 / ::1)."""
+        host = request.client.host if request.client else ""
+        if host not in ("127.0.0.1", "::1", "localhost", "testclient"):
+            raise HTTPException(403, "El tablero sólo se abre desde esta computadora.")
+
+    @api.get("/api/tablero", dependencies=[Depends(solo_local)])
+    def tablero(desde: date | None = None, dias: int = Query(7, ge=1, le=62)):
+        """Citas de `dias` días desde `desde` (por omisión, el lunes de esta semana) y todas las tareas."""
+        from datetime import timedelta
+        from .timeutil import from_utc_iso, to_utc_iso
+        tz = app.booking.tz
+        now = app.clock.now()
+        hoy = now.date()
+        d0 = desde or hoy - timedelta(days=hoy.weekday())
+        a, b = to_utc_iso(d0, "00:00", tz), to_utc_iso(d0 + timedelta(days=dias), "00:00", tz)
+        rows = app.db.all(
+            "SELECT c.id, c.inicio_utc, c.fin_utc, c.notas, c.estado, c.serie_id, s.nombre AS servicio, "
+            "r.nombre AS recurso, cl.nombre AS cliente FROM citas c JOIN servicios s ON s.id=c.servicio_id "
+            "JOIN recursos r ON r.id=c.recurso_id JOIN clientes cl ON cl.id=c.cliente_id "
+            "WHERE c.estado='agendada' AND c.inicio_utc < ? AND c.fin_utc > ? ORDER BY c.inicio_utc", (b, a))
+        from .replies import etiqueta_cita
+        citas = []
+        for r in rows:
+            i, f = from_utc_iso(r["inicio_utc"], tz), from_utc_iso(r["fin_utc"], tz)
+            citas.append({"id": r["id"], "fecha": i.date().isoformat(), "inicio": i.strftime("%H:%M"),
+                          "fin": f.strftime("%H:%M"), "titulo": etiqueta_cita(r["servicio"], r["notas"]),
+                          "cliente": r["cliente"], "recurso": r["recurso"], "serie": r["serie_id"]})
+        horario = {str(k): v for k, v in app.catalog.horario_semanal().items()}
+        return {"hoy": hoy.isoformat(), "ahora": now.strftime("%H:%M"), "desde": d0.isoformat(), "dias": dias,
+                "negocio": app.catalog.perfil()["nombre"], "horario": horario, "citas": citas,
+                "tareas": app.tasks.listar(True)}
+
+    @api.get("/tablero", include_in_schema=False)
+    @api.get("/tablero/{vista}", include_in_schema=False)
+    def tablero_page(vista: str = "calendario"):
+        return FileResponse(WEB / "tablero.html")
+
     # ---------------------------------------------------------------- estáticos
     @api.get("/", include_in_schema=False)
     def index():

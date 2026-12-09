@@ -49,6 +49,17 @@ Resultados (24/11/2026, Qwen3 8B, RTX 5050): interpretación 90 %, acciones 100 
 
 Copia `.env.example` a `.env` y ajusta. Los pasos detallados de cada integración están en el documento técnico.
 
+## Tablero en vivo (sin internet)
+
+Sustituye a Google Calendar y Notion en pantalla cuando no hay red: lee la base local cada segundo y anima cada
+cambio que hace Jarvis (cita nueva resaltada, cita movida que se desliza, cita cancelada tachada, tarjeta de tarea
+que cambia de columna, aviso con lo que acaba de pasar).
+
+- `http://127.0.0.1:8000/tablero` — calendario y tareas juntos · `/tablero/calendario` · `/tablero/tareas`
+- Dos monitores extra: `powershell -ExecutionPolicy Bypass -File desktop\tablero.ps1` abre el calendario en uno y
+  las tareas en el otro, en pantalla completa (con un solo monitor extra abre la vista conjunta).
+- Sólo responde a la propia computadora (127.0.0.1).
+
 ## Comandos útiles
 
 `chat` · `voz` · `analizar "texto"` · `automatas` (FSM en Mermaid) · `serve` · `mcp` · `evaluar [--holdout]` · `seed` · `sync` · `recordatorios`
