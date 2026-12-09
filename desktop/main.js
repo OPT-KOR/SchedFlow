@@ -28,9 +28,13 @@ const log = (t) => setupLog.write(`${new Date().toISOString()} ${t}\n`);
 
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
-// Si Windows reinicia el controlador de video (p. ej. al conectar/quitar un monitor) se cae el proceso de GPU
-// y la ventana queda en blanco: el orbe y el fondo no se vuelven a pintar. Recargar la página lo arregla
-// (la sesión vive en sessionStorage, así que la conversación sigue). Una vez cada 5 s como mucho.
+// La ventana se dibuja sin GPU: Ollama y Whisper llenan la memoria de video y, cuando a Chromium le falta,
+// pierde el dispositivo (código 34), se cae su proceso de GPU y la ventana queda en blanco. Por software el orbe
+// va fluido y la tarjeta queda entera para el modelo. JARVIS_GPU=1 la vuelve a usar.
+if (process.env.JARVIS_GPU !== "1") app.disableHardwareAcceleration();
+
+// Si aun así se cae el proceso de GPU o el de la página, se recarga; la página retoma la conversación
+// (la sesión y lo último dicho viven en sessionStorage). Una vez cada 5 s como mucho.
 let lastRecover = 0;
 function recover(why) {
   if (!win || win.isDestroyed() || Date.now() - lastRecover < 5000) return;
@@ -38,7 +42,7 @@ function recover(why) {
   lastRecover = Date.now();
   setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 800);
 }
-app.on("child-process-gone", (_e, d) => { if (d.type === "GPU") recover(`GPU ${d.reason}`); });
+app.on("child-process-gone", (_e, d) => { if (d.type === "GPU") recover(`GPU ${d.reason} (código ${d.exitCode})`); });
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
