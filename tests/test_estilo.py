@@ -117,9 +117,10 @@ def test_sin_lugar_hoy_dice_el_dia_y_ofrece_el_siguiente():
     for msg in ("Agéndame una reunión", "ver el avance"):
         app.agent.handle("s", msg)
     r = app.agent.handle("s", "para hoy")
-    assert r.text == "Hoy ya no me queda nada libre. Mañana tengo lugar desde las 9:00 am. ¿Qué día te acomoda?"
+    assert r.text == ("Hoy ya no tienes nada libre. Mañana lo tienes libre todo el día: de 9:00 am a 2:00 pm y "
+                      "de 3:00 pm a 7:00 pm. ¿Qué día te acomoda?")
     r = app.agent.handle("s", "mañana")
-    assert r.text.startswith("¿A qué hora? Tengo libre el martes 8 de diciembre")
+    assert r.text.startswith("¿A qué hora? Mañana lo tienes libre todo el día: de 9:00 am")
 
 
 def test_tarea_guardada_con_fecha_legible():

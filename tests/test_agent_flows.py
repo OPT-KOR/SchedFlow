@@ -186,7 +186,8 @@ def test_cancel_notifies_waitlist(app, talk):
 # ------------------------------------------------------------------ consultas
 def test_availability_query(app, talk):
     r = talk("q", "¿qué horarios tienen para corte el viernes por la tarde?")
-    assert "Horarios libres" in r.text and "pm" in r.text and "am" not in r.text.split("Horarios")[1].replace("pm", "")
+    assert r.text.startswith("Para corte, el viernes 16 de octubre en la tarde lo tienes libre:")   # rangos, no horas sueltas
+    assert "de 12:00 pm a 2:00 pm" in r.text and " am" not in r.text
 
 
 def test_my_appointments(app, talk):
@@ -330,7 +331,7 @@ def test_name_given_early_is_not_lost(app, talk):
 def test_question_during_confirmation_does_not_change_the_booking(app, talk):
     book(talk)
     r = talk("u1", "¿qué horarios hay el sábado para barba?")
-    assert r.flujo is None and "Horarios libres" in r.text and citas(app) == []
+    assert r.flujo is None and "sábado 17 de octubre tienes libre de" in r.text and citas(app) == []
 
 
 def test_short_cancel_during_booking_aborts_process_not_an_appointment(app, talk):

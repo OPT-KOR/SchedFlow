@@ -1370,12 +1370,35 @@ class Agent:
         if s.get("parte_dia"):
             from .automata.vocab import PARTE_DIA_RANGOS
             desde, hasta = PARTE_DIA_RANGOS[s["parte_dia"]]
-        sl = self.av.free_slots(s["servicio_id"], date.fromisoformat(s["fecha"]), s.get("recurso_id"), desde, hasta)
-        if not sl.slots:
-            return self._sin_lugar(s)
-        pick = sl.slots[:: max(1, len(sl.slots) // 6)][:6]
-        return f"¿A qué hora? Tengo libre el {fmt_date(date.fromisoformat(s['fecha']))}: " + \
-               R.horarios([{"hora": x.hora, "recurso": None} for x in pick]) + "."
+        libre = self._libre_txt(s["servicio_id"], date.fromisoformat(s["fecha"]), s.get("recurso_id"), desde, hasta,
+                                dur=s.get("duracion_min"))
+        return f"¿A qué hora? {libre}" if libre else self._sin_lugar(s)
+
+    def _libre_txt(self, servicio_id: int, d: date, recurso_id: int | None = None, desde: str = "00:00",
+                   hasta: str = "24:00", franja: str = "", dur: int | None = None) -> str | None:
+        """«Mañana lo tienes libre todo el día: de 9:00 am a 6:00 pm» · «Hoy te queda libre de 12:00 pm a 6:00 pm» ·
+        «El viernes tienes libre de 9:00 am a 11:00 am y de 1:00 pm a 6:00 pm». None si no cabe nada."""
+        rangos, entero = self.av.free_ranges(servicio_id, d, recurso_id, desde, hasta)
+        if not franja and (desde, hasta) != ("00:00", "24:00"):          # «el viernes en la tarde», no «todo el día»
+            from .automata.vocab import PARTE_DIA_RANGOS
+            parte = next((k for k, v in PARTE_DIA_RANGOS.items() if tuple(v) == (desde, hasta)), None)
+            franja = {"manana": " en la mañana", "tarde": " en la tarde", "noche": " en la noche"}.get(parte, "")
+        dur = dur or (self.catalog.servicio(servicio_id) or {}).get("duracion_min") or 0
+        m = lambda h: int(h[:2]) * 60 + int(h[3:5])
+        rangos = [(a, b) for a, b in rangos if m(b) - m(a) >= dur]       # huecos donde de verdad cabe
+        if not rangos:
+            return None
+        partes = [f"de {fmt_hhmm(a)} a {fmt_hhmm(b)}" for a, b in rangos[:4]]
+        txt = partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " y " + partes[-1]
+        if len(rangos) > 4:
+            txt += " (y más huecos después)"
+        dia = self._dia_relativo(d) + franja
+        Dia = dia[:1].upper() + dia[1:]
+        if entero:
+            return f"{Dia} lo tienes libre{' todo el día' if not franja else ''}: {txt}."
+        if d == self.clock.now().date() and len(rangos) == 1:
+            return f"{Dia} te queda libre {txt}."
+        return f"{Dia} tienes libre {txt}."
 
     def _dia_relativo(self, d: date) -> str:
         """«hoy» · «mañana» · «el viernes 11 de diciembre»."""
@@ -1391,15 +1414,14 @@ class Agent:
         parte = s.get("parte_dia")
         franja = franjas.get(parte, "")
         dia = self._dia_relativo(d0)
-        ya = "ya no me queda nada libre" if d0 == self.clock.now().date() else "no tengo nada libre"
+        ya = "ya no tienes nada libre" if d0 == self.clock.now().date() else "no tienes nada libre"
         msg = f"{dia[0].upper()}{dia[1:]} {ya}{franja}."
         desde, hasta = PARTE_DIA_RANGOS[parte] if parte else ("00:00", "24:00")
         for i in range(1, 15):                                   # el siguiente día con lugar (misma franja)
             d = d0 + timedelta(days=i)
-            sl = self.av.free_slots(s["servicio_id"], d, s.get("recurso_id"), desde, hasta)
-            if sl.slots:
-                return (f"{msg} {self._dia_relativo(d)[0].upper()}{self._dia_relativo(d)[1:]} tengo lugar desde las "
-                        f"{fmt_hhmm(sl.slots[0].hora)}. ¿Qué día te acomoda?")
+            libre = self._libre_txt(s["servicio_id"], d, s.get("recurso_id"), desde, hasta, dur=s.get("duracion_min"))
+            if libre:
+                return f"{msg} {libre} ¿Qué día te acomoda?"
         return f"{msg} ¿Qué otro día te acomoda?"
 
     def _advance(self, st: dict, an: Analysis, notes: list[str] | None = None) -> Reply:
@@ -1739,16 +1761,18 @@ class Agent:
             if not hs:
                 return self._sin_lugar(s) if not s.get("rango_fin") else \
                     "En esas fechas no tengo nada libre. ¿Qué otro día te acomoda?"
-            by_day: dict[str, list] = {}
-            for h in hs:
-                by_day.setdefault(h["fecha"], []).append(h)
-            lines = [f"{fmt_date(date.fromisoformat(d))}: " + R.horarios(v[:8], self._multi()) + (" …" if len(v) > 8 else "")
-                     for d, v in list(by_day.items())[:5]]
+            desde, hasta = args.get("hora_desde", "00:00"), args.get("hora_hasta", "24:00")
+            dias = list(dict.fromkeys(h["fecha"] for h in hs))[:5]
+            lines = [self._libre_txt(s["servicio_id"], date.fromisoformat(d), s.get("recurso_id"), desde, hasta)
+                     for d in dias]
+            lines = [x for x in lines if x]
             warn = "" if r.get("calendar_ok", True) else "\n(Ojo: no pude consultar tu calendario; muestro sólo lo que hay en el sistema.)"
             otros = [x["nombre"].lower() for x in self.catalog.servicios() if x["id"] != s["servicio_id"]]
             nota = (f"\n(Si es para otra cosa, dímelo: {', '.join(otros[:3])}…)"
                     if s.get("servicio_por_defecto") and otros else "")
-            return "Horarios libres de " + s["servicio"] + ":\n" + "\n".join(lines) + warn + nota
+            if lines and otros and not s.get("servicio_por_defecto"):     # pidió un tipo concreto: se nombra
+                lines[0] = f"Para {s['servicio'].lower()}, {lines[0][:1].lower()}{lines[0][1:]}"
+            return "\n".join(lines) + warn + nota
         return self._finish(st, res, fmt, prefix)
 
     # ============================================================ comandos con barra
@@ -2169,16 +2193,9 @@ class Agent:
             date.fromisoformat(st["slots"]["fecha"]) if st["slots"].get("fecha") else None)
         if d is None:
             return None
-        res = self.runner.call(st["sesion"], "consultar_disponibilidad",
-                               {"servicio_id": st["slots"]["servicio_id"], "fecha": d.isoformat()})
-        if not res.get("ok"):
-            return None
-        hs, dia = res["horarios"], fmt_date(d)
-        if not hs:
-            return f"El {dia} ya no tengo lugar."
-        if len(hs) > 4:
-            return f"El {dia} tengo lugar desde las {fmt_hhmm(hs[0]['hora'])}."
-        return f"El {dia} tengo libre a las {R.horarios(hs, False)}."
+        libre = self._libre_txt(st["slots"]["servicio_id"], d, st["slots"].get("recurso_id"),
+                                dur=st["slots"].get("duracion_min"))
+        return libre or f"{self._dia_relativo(d)[:1].upper()}{self._dia_relativo(d)[1:]} ya no tengo lugar."
 
     def _begin_borrar(self, st: dict, an: Analysis, trace: dict) -> Reply:
         """«borra la tarea de lavar el coche» sin esa tarea: decirlo antes de mostrar la lista."""

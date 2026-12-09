@@ -181,10 +181,10 @@ def test_owner_availability_lists_what_is_booked_today_and_tomorrow():
 def test_availability_defaults_to_today_and_tomorrow():
     app = mk()
     r = talk(app, "¿qué disponibilidad hay?")
-    assert "Horarios libres de Corte" in r.text and "miércoles 14" in r.text and "jueves 15" in r.text
+    assert r.text.startswith("Hoy tienes libre de") and "\nMañana tienes libre de" in r.text
     assert "Si es para otra cosa" in r.text and "barba" in r.text
     r = talk(app, "¿hay lugar el viernes para barba?")
-    assert "Barba" in r.text and "viernes 16" in r.text and "jueves 15" not in r.text
+    assert r.text.startswith("Para barba, el viernes 16") and "jueves 15" not in r.text
 
 
 def test_list_all_tasks_and_by_day():
