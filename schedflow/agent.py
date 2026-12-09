@@ -132,6 +132,10 @@ CLEAR_RE = re.compile(r"\bdespeja(?:r|me|la)?\b.*\b(?:agenda|calendario|dia|sema
                       r"|\b(?:borra(?:r|me)?|elimina(?:r|me)?|cancela(?:r|me)?|quita(?:r|me)?)\s+(?:todas?|todos?)\s+"
                       r"(?:(?:mis|las|los|lo|de|del)\s+)*(?:citas|agenda|calendario|pendientes de|lo de)\b"
                       r"|\b(?:borra(?:r|me)?|elimina(?:r|me)?|quita(?:r|me)?)\s+todo\b|\bagenda\s+limpia\b")
+# respuesta a «¿para cuándo es la tarea?» sin fecha: «sin fecha», «no», «no tiene», «cuando sea»…
+SIN_FECHA_RE = re.compile(r"^(?:no|nop|nel|nada|ninguna|nunca)\W*$|\bsin\s+(?:fecha|limite|prisa)\b"
+                          r"|\bno\s+(?:tiene|hay|lleva|importa|se)\b|\bcuando\s+(?:sea|pueda|se pueda)\b"
+                          r"|\bda\s+igual\b|\bno\s+tengo\s+fecha\b")
 # «agenda una cita con el dentista mañana» → motivo «con el dentista»
 MOTIVO_RE = re.compile(r"(?i)\b(?:cita|reuni[oó]n|junta|llamada|videollamada|consulta|sesi[oó]n|visita|asesor[ií]a)"
                        r"\s+((?:con|de|del|para|sobre|al|a\s+ver)\s+.+)$")
@@ -745,6 +749,13 @@ class Agent:
             log["decision"] = f"PEDIR_CONFIRMACION: LLM={target.value} AFD={an.afd.intent.value}"
             return Reply(f"¿Quieres {FLOW_VERB.get(flow, flow)}? Responde sí o no.", intent=target.value)
         trace["final"] = target.value
+        if orden.startswith("/tarea ") and "@" not in orden and not an.trans.dates:
+            log["decision"] = "EJECUTAR: tarea sin fecha → se pregunta el vencimiento"
+            self._begin(st, "tarea", an, trace)
+            if st["flujo"] == "tarea":
+                st["slots"]["titulo"] = orden[len("/tarea "):].strip()
+                return self._advance(st, an)
+            return self._command(st, orden)
         if orden.startswith("/"):
             log["decision"] = "EJECUTAR"
             return self._command(st, orden)
@@ -817,6 +828,9 @@ class Agent:
 
     def _continue(self, st: dict, an: Analysis, trace: dict) -> Reply:
         flow, state, intent = st["flujo"], st["estado"], an.afd.intent
+        if flow == "tarea" and state == "PEDIR_VENCE" and not an.trans.dates and SIN_FECHA_RE.search(an.norm):
+            st["slots"]["vence"] = "-"                 # «¿para cuándo?» → «no» = sin fecha (no cancela la tarea)
+            return self._advance(st, an)
         if state == "ELEGIR_HORARIO" and an.bare_number and st["alts"] and 1 <= an.bare_number <= len(st["alts"]):
             a = st["alts"][an.bare_number - 1]
             st["slots"].update(fecha=a["fecha"], hora=a["hora"], recurso_id=a["recurso_id"], hora_inferida=False)
@@ -1129,6 +1143,15 @@ class Agent:
                     changed.add("titulo")
         elif flow == "tarea" and "fecha" in wanted and an.trans.dates and not slots.get("fecha"):
             slots["fecha"] = an.trans.dates[0].iso()
+        if flow == "tarea" and awaited == "vence":    # «¿para cuándo es?» → «el viernes» / «sin fecha»
+            if an.trans.dates:
+                slots["fecha"] = an.trans.dates[0].iso()
+                changed.add("fecha")
+            elif SIN_FECHA_RE.search(an.norm):
+                slots["vence"] = "-"
+                changed.add("vence")
+            else:
+                errs.append(("vence", "vence_no_entendida"))
 
         # --- rescate con el LLM (sólo modo "always"): únicamente campos que el autómata no halló y que se re-verifican
         if self.llm and self.llm_mode == "always":
@@ -1228,7 +1251,7 @@ class Agent:
     def _missing(self, st: dict) -> list[str]:
         spec = self.flows[st["flujo"]].spec
         slots = st["slots"]
-        return [s for s in spec.required if not slots.get(s)]
+        return [s for s in spec.required if not slots.get(s) and not (s == "vence" and slots.get("fecha"))]
 
     def _prompt(self, st: dict, slot: str) -> str:
         ctx = {"lista_servicios": R.lista_servicios(self.catalog.servicios()),
@@ -1635,7 +1658,7 @@ class Agent:
             return self._begin(st, "consultar_citas", an, {})
         if cmd.name == "tarea":
             self._end_flow(st)
-            st.update(flujo="tarea", estado="INICIO", slots={}, pend=None)
+            st.update(flujo="tarea", estado="INICIO", slots={"vence": "-"}, pend=None)   # comando: atajo, no pregunta
             self._set_title(st, cmd.title + (f" @{cmd.due_text}" if cmd.due_text else ""))
             an = self._analyze(cmd.title, {"flujo": None, "estado": "INICIO"})
             return self._advance(st, an) if st["slots"].get("titulo") else Reply(R.ERRORES["titulo_invalido"])

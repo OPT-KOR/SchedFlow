@@ -214,6 +214,8 @@ def test_greeting_while_asking_title_is_not_a_task():
     r = talk(app, "sí")
     assert r.estado == "PEDIR_TITULO" and not app.tasks.listar(True)
     r = talk(app, "comprar pan")
+    assert r.estado == "PEDIR_VENCE"
+    r = talk(app, "no")                                     # «¿para cuándo?» → «no» = sin fecha, no cancela
     assert app.tasks.listar(True)[0]["titulo"] == "comprar pan"
 
 
@@ -242,3 +244,18 @@ def test_greeting_while_asking_email_reprompts():
     talk(app, "quiero un corte con Ana el jueves a las 10 de la mañana")
     r = talk(app, "hola")
     assert r.estado == "PEDIR_CORREO" and "correo" in r.text
+
+
+def test_tarea_sin_fecha_pregunta_el_vencimiento():
+    app = mk()
+    r = talk(app, "anota comprar el regalo de mi mamá")
+    assert r.estado == "PEDIR_VENCE" and "¿Para cuándo es?" in r.text and not app.tasks.listar(True)
+    r = talk(app, "para el viernes")
+    t = app.tasks.listar(True)[-1]
+    assert t["titulo"] == "comprar el regalo de mi mamá" and t["vence"] is not None
+
+
+def test_tarea_con_fecha_no_pregunta():
+    app = mk()
+    talk(app, "anota entregar el reporte el viernes")
+    assert app.tasks.listar(True)[-1]["vence"] is not None
