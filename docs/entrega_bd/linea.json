@@ -1,74 +1,78 @@
 [
  {
+  "id": "intro",
+  "inicio": 0.79
+ },
+ {
   "id": "portada",
-  "inicio": 0.762
+  "inicio": 9.895
  },
  {
   "id": "arquitectura",
-  "inicio": 12.519
+  "inicio": 21.647
  },
  {
   "id": "er",
-  "inicio": 41.323
+  "inicio": 50.457
  },
  {
   "id": "estructura",
-  "inicio": 60.614
+  "inicio": 69.749
  },
  {
   "id": "registro",
-  "inicio": 75.087
+  "inicio": 84.221
  },
  {
   "id": "consulta",
-  "inicio": 87.649
+  "inicio": 96.788
  },
  {
   "id": "actualizacion",
-  "inicio": 96.999
+  "inicio": 106.142
  },
  {
   "id": "validacion1",
-  "inicio": 106.801
+  "inicio": 115.95
  },
  {
   "id": "validacion2",
-  "inicio": 121.298
+  "inicio": 130.454
  },
  {
   "id": "eliminacion",
-  "inicio": 128.923
+  "inicio": 138.075
  },
  {
   "id": "triggers",
-  "inicio": 139.937
+  "inicio": 149.325
  },
  {
   "id": "transacciones",
-  "inicio": 153.267
+  "inicio": 162.661
  },
  {
   "id": "vistas",
-  "inicio": 166.894
+  "inicio": 176.284
  },
  {
   "id": "udf",
-  "inicio": 182.918
+  "inicio": 192.297
  },
  {
   "id": "roles",
-  "inicio": 195.878
+  "inicio": 205.258
  },
  {
   "id": "conectividad",
-  "inicio": 209.615
+  "inicio": 218.991
  },
  {
   "id": "persistencia",
-  "inicio": 223.573
+  "inicio": 232.945
  },
  {
   "id": "cierre",
-  "inicio": 234.653
+  "inicio": 244.026
  }
 ]

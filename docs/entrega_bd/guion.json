@@ -1,5 +1,11 @@
 [
  {
+  "id": "intro",
+  "sec": "",
+  "titulo": "Introducción",
+  "texto": ""
+ },
+ {
   "id": "portada",
   "sec": "",
   "titulo": "SchedFlow · Evidencia final de la base de datos",

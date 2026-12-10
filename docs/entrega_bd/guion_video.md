@@ -1,6 +1,6 @@
 # Guion del video · Evidencia final de la base de datos
 
-Texto de los subtítulos de `SchedFlow_BD_evidencia.mp4`. El video no lleva voz; si el equipo quiere narrarlo, puede leer este texto escena por escena sobre el mismo video.
+Texto de los subtítulos de `SchedFlow_BD_evidencia.mp4`. El video no lleva voz y abre con una intro animada de unos 8 s (sin texto); si el equipo quiere narrarlo, puede leer este texto escena por escena sobre el mismo video.
 
 ## 1. SchedFlow · Evidencia final de la base de datos
 
