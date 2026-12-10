@@ -1,14 +1,14 @@
 # Guion del video · Evidencia final de la base de datos
 
-Narración y subtítulos de `SchedFlow_BD_evidencia.mp4` (voz sintética local). Si el equipo quiere regrabar la voz, puede leer este texto escena por escena sobre el mismo video.
+Texto de los subtítulos de `SchedFlow_BD_evidencia.mp4`. El video no lleva voz; si el equipo quiere narrarlo, puede leer este texto escena por escena sobre el mismo video.
 
 ## 1. SchedFlow · Evidencia final de la base de datos
 
 Hola, somos el equipo OPT-KOR. En este video les mostramos la base de datos de SchedFlow, nuestro proyecto integrador. Es un asistente de agenda, Jarvis, para negocios de servicios.
 
-## 2. Cómo se conecta todo
+## 2. Cómo funciona SchedFlow
 
-La base está en SQLite y la aplicación, hecha en Python, se conecta con el módulo sqlite3. A la izquierda va a estar la interfaz y a la derecha una consola SQL que abre el mismo archivo por su cuenta. Con ella revisamos la base antes y después de cada operación.
+El usuario escribe como quiera y un modelo local, Qwen3 8B, lo traduce a nuestro lenguaje SFL. El validador lo revisa con el lexer, el AFD y las reglas; si algo no cuadra, lo rechaza o pide aclarar. Si es válido, el agente pide el «sí», y solo entonces el proyecto guarda la cita en la base de datos. En veinte pruebas con el modelo real no hubo ninguna escritura sin confirmación.
 
 ## 3. Diagrama entidad-relación actualizado
 
@@ -72,5 +72,4 @@ Por último, la persistencia. Apagamos el servidor y lo volvemos a prender. El s
 
 ## 18. Resumen
 
-En resumen, mostramos el diseño, el registro, la consulta, la actualización, la eliminación y la validación, revisando siempre la base. También aplicamos seis temas del semestre. Gracias por su atención.
-
+Para cerrar, esta es la lista de lo que pedía la actividad. Todo quedó cubierto: diseño, operaciones desde la interfaz, validaciones y seis temas del semestre. Gracias por su atención.

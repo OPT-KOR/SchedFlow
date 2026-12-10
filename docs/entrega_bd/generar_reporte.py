@@ -367,7 +367,7 @@ linea = json.loads((AQUI / "linea.json").read_text(encoding="utf-8")) if (AQUI /
 guion = {g["id"]: g["titulo"] for g in json.loads((AQUI / "guion.json").read_text(encoding="utf-8"))} if (AQUI / "guion.json").exists() else {}
 filas = "".join(f"<tr><td>{int(x['inicio'] // 60)}:{int(x['inicio'] % 60):02d}</td><td>{e(guion.get(x['id'], x['id']))}</td></tr>" for x in linea)
 cuerpo.append("<p>El archivo <code>SchedFlow_BD_evidencia.mp4</code> muestra la ejecución real de todas las operaciones de "
-              "este reporte, con la interfaz a la izquierda y la consola SQL independiente a la derecha, narrado y con subtítulos (también en <code>SchedFlow_BD_evidencia.srt</code>). "
+              "este reporte, con la interfaz a la izquierda y la consola SQL independiente a la derecha. No lleva voz: la explicación va en subtítulos (también en <code>SchedFlow_BD_evidencia.srt</code>). "
               "Contenido por minuto:</p><table class='doc'><tr><th>Minuto</th><th>Contenido</th></tr>" + filas + "</table>")
 
 # ---- 8. Conclusiones

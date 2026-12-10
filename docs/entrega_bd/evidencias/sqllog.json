@@ -7,7 +7,7 @@
    {
     "sql": "SELECT type, COUNT(*) AS total FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' GROUP BY type;",
     "ok": true,
-    "ms": 16.1,
+    "ms": 21.7,
     "columnas": [
      "type",
      "total"
@@ -43,7 +43,7 @@
    {
     "sql": "PRAGMA foreign_key_list(citas);",
     "ok": true,
-    "ms": 2,
+    "ms": 4.5,
     "columnas": [
      "id",
      "seq",
@@ -131,7 +131,7 @@
    {
     "sql": "SELECT id, nombre, correo, telefono FROM clientes;",
     "ok": true,
-    "ms": 0.2,
+    "ms": 0.1,
     "columnas": [
      "id",
      "nombre",
@@ -337,7 +337,7 @@
       "Ricardo Navarro",
       "ricardo.navarro@correo.com",
       "4625550101",
-      "2026-12-09T23:03:35Z"
+      "2026-12-10T01:10:58Z"
      ]
     ],
     "afectadas": null
@@ -367,7 +367,7 @@
       "Ricardo Navarro",
       "ricardo.nav@correo.com",
       "4625550202",
-      "2026-12-09T23:03:35Z"
+      "2026-12-10T01:10:58Z"
      ]
     ],
     "afectadas": null
@@ -397,7 +397,7 @@
    {
     "sql": "SELECT id FROM clientes WHERE nombre LIKE 'Mariana%';",
     "ok": true,
-    "ms": 0,
+    "ms": 0.1,
     "columnas": [
      "id"
     ],
@@ -466,7 +466,7 @@
    {
     "sql": "SELECT id, nombre FROM clientes;",
     "ok": true,
-    "ms": 0.1,
+    "ms": 0.2,
     "columnas": [
      "id",
      "nombre"
@@ -510,7 +510,7 @@
    {
     "sql": "SELECT id, nombre FROM clientes;",
     "ok": true,
-    "ms": 0.1,
+    "ms": 0.2,
     "columnas": [
      "id",
      "nombre"
@@ -550,7 +550,7 @@
    {
     "sql": "SELECT cita_id, servicio, fecha, hora, estado FROM v_agenda WHERE cliente = 'María López';",
     "ok": true,
-    "ms": 0.2,
+    "ms": 0.3,
     "columnas": [
      "cita_id",
      "servicio",
@@ -677,7 +677,7 @@
    {
     "sql": "INSERT INTO clientes (nombre, correo) VALUES ('Cliente de prueba', 'prueba@correo.com');",
     "ok": true,
-    "ms": 0.2,
+    "ms": 0.4,
     "columnas": null,
     "filas": [],
     "afectadas": 1
@@ -707,7 +707,7 @@
    {
     "sql": "ROLLBACK;",
     "ok": true,
-    "ms": 0,
+    "ms": 0.1,
     "columnas": null,
     "filas": [],
     "afectadas": -1
@@ -834,7 +834,7 @@
    {
     "sql": "SELECT atiende, COUNT(*) AS citas, SUM(minutos) AS minutos, ROUND(AVG(minutos), 1) AS promedio FROM v_agenda WHERE estado = 'agendada' GROUP BY atiende;",
     "ok": true,
-    "ms": 0.2,
+    "ms": 0.3,
     "columnas": [
      "atiende",
      "citas",
@@ -914,7 +914,7 @@
    {
     "sql": "SELECT id, inicio_utc, hora_local(inicio_utc) AS hora_mexico, dia_semana(inicio_utc) AS dia, estado FROM citas;",
     "ok": true,
-    "ms": 18.3,
+    "ms": 34.3,
     "columnas": [
      "id",
      "inicio_utc",
@@ -1050,7 +1050,7 @@
    {
     "sql": "INSERT INTO tareas (titulo) VALUES ('Prueba del rol operador');",
     "ok": true,
-    "ms": 17.2,
+    "ms": 1,
     "columnas": null,
     "filas": [],
     "afectadas": 1
@@ -1084,7 +1084,7 @@
    {
     "sql": "DELETE FROM tareas WHERE titulo = 'Prueba del rol operador';",
     "ok": true,
-    "ms": 3.5,
+    "ms": 4.5,
     "columnas": null,
     "filas": [],
     "afectadas": 1
@@ -1150,7 +1150,7 @@
    {
     "sql": "SELECT id, nombre, duracion_min, precio, activo FROM servicios;",
     "ok": true,
-    "ms": 0.5,
+    "ms": 1,
     "columnas": [
      "id",
      "nombre",
