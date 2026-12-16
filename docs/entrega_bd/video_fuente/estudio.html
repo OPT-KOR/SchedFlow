@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Estudio</title>
+<style>
+ *{box-sizing:border-box} html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#0b1220;font-family:"Segoe UI",system-ui,sans-serif;color:#e2e8f0}
+ #top{height:92px;display:flex;align-items:center;gap:22px;padding:0 34px;background:linear-gradient(90deg,#0f766e,#134e4a);box-shadow:0 2px 12px #0006;position:relative;z-index:2}
+ #sec{font-size:15px;letter-spacing:.12em;text-transform:uppercase;background:#ffffff22;padding:6px 14px;border-radius:99px;white-space:nowrap}
+ #tit{font-size:32px;font-weight:700;color:#fff;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #marca{font-size:15px;color:#ccfbf1;text-align:right;line-height:1.3}
+ #main{display:flex;gap:12px;padding:12px;height:988px}
+ .pane{flex:1;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:#111827;border:1px solid #1f2937;position:relative}
+ .lab{height:38px;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:15px;font-weight:600;background:#1f2937;color:#cbd5e1}
+ .lab .dot{width:10px;height:10px;border-radius:50%}
+ .lab .url{margin-left:auto;font-weight:400;color:#94a3b8;font-family:Consolas,monospace;font-size:13px}
+ iframe{border:0;width:100%;flex:1;background:#fff}
+ #codigo{display:none;flex:1;overflow:hidden;background:#0d1117;padding:14px 18px}
+ #codigo h3{margin:0 0 10px;font-size:16px;color:#93c5fd;font-weight:600;font-family:Consolas,monospace}
+ #codigo pre{margin:0;font:15.5px/1.5 Consolas,monospace;color:#e6edf3;white-space:pre-wrap}
+ .kw{color:#ff7b72} .str{color:#a5d6ff} .com{color:#8b949e;font-style:italic} .fn{color:#d2a8ff}
+ #ovl{position:absolute;inset:38px 0 0 0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#0b1220ee;font-size:30px;font-weight:600;color:#fca5a5;z-index:3}
+ #ovl small{font-size:18px;color:#94a3b8;font-weight:400}
+ #slide{position:absolute;inset:92px 0 0 0;display:none;background:radial-gradient(circle at 30% 20%,#134e4a 0,#0b1220 60%);z-index:1;padding:40px 70px}
+ #slide.full{inset:0;z-index:5}
+ .portada{height:100%;display:flex;flex-direction:column;justify-content:center;gap:16px}
+ .portada .k{font-size:22px;letter-spacing:.2em;color:#5eead4;text-transform:uppercase}
+ .portada h1{font-size:76px;margin:0;color:#fff;line-height:1.05}
+ .portada h2{font-size:34px;margin:0;color:#ccfbf1;font-weight:400}
+ .portada .eq{margin-top:34px;font-size:22px;color:#cbd5e1;columns:2;max-width:1200px;line-height:1.7}
+ .portada .pie{margin-top:26px;font-size:20px;color:#94a3b8}
+ .arq{display:flex;align-items:center;justify-content:center;gap:26px;height:100%}
+ .bx{background:#111827;border:2px solid #14b8a6;border-radius:16px;padding:22px 26px;width:330px;font-size:21px;line-height:1.45}
+ .bx b{display:block;font-size:26px;color:#5eead4;margin-bottom:8px} .bx.db{border-color:#f59e0b} .bx.db b{color:#fbbf24} .bx.sql{border-color:#60a5fa} .bx.sql b{color:#93c5fd}
+ .ar{font-size:44px;color:#64748b}
+ .er{height:100%;display:flex;align-items:center;justify-content:center;background:#f8fafc;border-radius:14px}
+ .er img{max-width:100%;max-height:100%}
+ .cierre{display:grid;grid-template-columns:1fr 1fr;gap:16px 60px;font-size:25px;max-width:1650px;margin:110px auto 0}
+ .cierre div::before{content:"✔ ";color:#34d399;font-weight:700}
+ .cierre h3{grid-column:1/-1;margin:14px 0 0;color:#5eead4;font-size:26px}
+ #subs{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);max-width:1560px;z-index:9;text-align:center;pointer-events:none}
+ #subs span{display:inline-block;background:rgba(5,10,20,.82);color:#fff;font-size:31px;line-height:1.35;font-weight:600;padding:8px 22px;border-radius:10px;box-shadow:0 4px 18px #0008;opacity:0;transition:opacity .18s}
+ #subs span.on{opacity:1}
+ .jv{position:absolute;inset:0;background:#02040c;overflow:hidden} .jv iframe{position:absolute;top:0;right:-200px;width:1700px;height:100%;border:0;background:#02040c}
+ .jv .velo{position:absolute;inset:0;background:linear-gradient(90deg,rgba(2,4,12,.96) 0,rgba(2,4,12,.7) 36%,rgba(2,4,12,0) 52%)}
+ .jv .txt{position:absolute;left:90px;top:0;bottom:0;width:860px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+ .jv .k{font-size:22px;letter-spacing:.2em;color:#5eead4;text-transform:uppercase} .jv h1{font-size:84px;margin:0;color:#fff;line-height:1}
+ .jv h2{font-size:31px;margin:0;color:#ccfbf1;font-weight:400;line-height:1.3} .jv .eq{margin-top:26px;font-size:22px;color:#cbd5e1;line-height:1.6}
+ .jv .pie{margin-top:18px;font-size:19px;color:#94a3b8}
+ .ring{outline:4px solid #f43f5e!important;outline-offset:3px;border-radius:8px}
+</style></head><body>
+<div id="top"><span id="sec">SchedFlow</span><div id="tit"></div><div id="marca">Taller de Base de Datos<br>Equipo OPT-KOR · ITESI</div></div>
+<div id="main">
+ <div class="pane" id="izq"><div class="lab"><span class="dot" style="background:#34d399"></span><span id="labIzq">Interfaz del sistema</span><span class="url" id="urlIzq"></span></div>
+   <iframe id="app"></iframe><div id="codigo"><h3 id="codTit"></h3><pre id="codPre"></pre></div>
+   <div id="ovl"></div></div>
+ <div class="pane"><div class="lab"><span class="dot" style="background:#fbbf24"></span>Base de datos · consola SQL directa sobre el archivo .db<span class="url">sqlite3 · conexión independiente</span></div>
+   <iframe id="sql"></iframe></div>
+</div>
+<div id="slide"></div>
+<div id="subs"><span id="subt"></span></div>
+<script>
+const $ = s => document.querySelector(s);
+const hl = code => code.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))
+  .replace(/\b(CREATE|TRIGGER|BEFORE|AFTER|INSERT|UPDATE|DELETE|ON|WHEN|BEGIN|END|SELECT|FROM|WHERE|EXISTS|AND|OR|RAISE|ABORT|VIEW|AS|JOIN|LEFT|GROUP BY|CASE|THEN|ELSE|INTO|VALUES|OF|def|class|return|with|if|for|in|import|from|try|except|raise|yield|else|lambda|not)\b/g, '<span class="kw">$1</span>')
+  .replace(/(--[^\n]*|# [^\n]*)/g, '<span class="com">$1</span>');
+window.E = {
+  titulo(sec, t){ $('#sec').textContent = sec ? 'Parte ' + sec : 'SchedFlow'; $('#tit').textContent = t; },
+  slide(html, full){ const s = $('#slide'); s.innerHTML = html; s.className = full ? 'full' : ''; s.style.display = 'block'; },
+  sinSlide(){ $('#slide').style.display = 'none'; },
+  app(url, label){ $('#codigo').style.display = 'none'; const f = $('#app'); f.style.display = 'block';
+    if (url) { f.src = url; $('#urlIzq').textContent = url.replace('http://', ''); } if (label) $('#labIzq').textContent = label; },
+  codigo(titulo, code, label){ $('#app').style.display = 'none'; const c = $('#codigo'); c.style.display = 'block';
+    $('#codTit').textContent = titulo; $('#codPre').innerHTML = hl(code); $('#labIzq').textContent = label || 'Código del proyecto'; $('#urlIzq').textContent = ''; },
+  subs(lista){ const el = $('#subt'); (window.__subT || []).forEach(clearTimeout); window.__subT = [];
+    for (const [a, b, t] of lista) {
+      window.__subT.push(setTimeout(() => { el.textContent = t; el.classList.add('on'); }, a * 1000));
+      window.__subT.push(setTimeout(() => { if (el.textContent === t) el.classList.remove('on'); }, b * 1000 + 250));
+    } },
+  overlay(html){ const o = $('#ovl'); if (html) { o.innerHTML = html; o.style.display = 'flex'; } else o.style.display = 'none'; },
+};
+</script></body></html>

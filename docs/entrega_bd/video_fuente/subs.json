@@ -1,0 +1,329 @@
+{
+ "portada": [
+  [
+   0.0,
+   2.07,
+   "Hola, somos el equipo OPT-KOR."
+  ],
+  [
+   2.35,
+   7.19,
+   "En este video les mostramos la base de datos de SchedFlow, nuestro proyecto integrador."
+  ],
+  [
+   7.47,
+   11.05,
+   "Es un asistente de agenda, Jarvis, para negocios de servicios."
+  ]
+ ],
+ "arquitectura": [
+  [
+   0,
+   6.77,
+   "El usuario escribe como quiera y un modelo local, Qwen3 8B, lo traduce a nuestro lenguaje SFL."
+  ],
+  [
+   7.07,
+   14.43,
+   "El validador lo revisa con el lexer, el AFD y las reglas; si algo no cuadra, lo rechaza o pide aclarar."
+  ],
+  [
+   14.73,
+   21.97,
+   "Si es válido, el agente pide el «sí», y solo entonces el proyecto guarda la cita en la base de datos."
+  ],
+  [
+   22.27,
+   28.1,
+   "En veinte pruebas con el modelo real no hubo ninguna escritura sin confirmación."
+  ]
+ ],
+ "er": [
+  [
+   0.0,
+   2.68,
+   "Este es nuestro diagrama entidad-relación."
+  ],
+  [
+   2.96,
+   8.44,
+   "La tabla principal es citas, que une a un cliente, un servicio y un recurso, o sea, quien atiende."
+  ],
+  [
+   8.72,
+   13.28,
+   "Servicios y recursos se relacionan muchos a muchos con recurso_servicio."
+  ],
+  [
+   13.56,
+   18.59,
+   "El historial de citas lo llenan los disparadores, y abajo están las tablas sin relaciones."
+  ]
+ ],
+ "estructura": [
+  [
+   0.0,
+   5.01,
+   "En total tenemos diecinueve tablas, cuatro vistas, nueve disparadores y tres índices."
+  ],
+  [
+   5.29,
+   7.95,
+   "La tabla citas tiene cuatro llaves foráneas."
+  ],
+  [
+   8.23,
+   13.77,
+   "En su definición se ven la llave primaria, los campos NOT NULL y los CHECK del estado y de las fechas."
+  ]
+ ],
+ "registro": [
+  [
+   0.0,
+   1.67,
+   "Empezamos con el registro."
+  ],
+  [
+   1.95,
+   3.65,
+   "Antes hay cinco clientes."
+  ],
+  [
+   3.93,
+   11.86,
+   "Damos de alta a Ricardo Navarro desde el panel, y al volver a consultar ya aparece como el cliente seis, con el teléfono guardado sin espacios."
+  ]
+ ],
+ "consulta": [
+  [
+   0.0,
+   4.44,
+   "Para consultar, la pestaña Agenda lee la vista v_agenda, que une cuatro tablas."
+  ],
+  [
+   4.72,
+   8.65,
+   "En la consola, la misma vista regresa los mismos cinco registros."
+  ]
+ ],
+ "actualizacion": [
+  [
+   0.0,
+   4.13,
+   "Ahora editamos al cliente seis: le cambiamos el correo y el teléfono."
+  ],
+  [
+   4.41,
+   9.1,
+   "La consola muestra la misma fila, con el mismo id, pero ya con los datos nuevos."
+  ]
+ ],
+ "validacion1": [
+  [
+   0.0,
+   2.04,
+   "Luego probamos datos inválidos."
+  ],
+  [
+   2.32,
+   5.49,
+   "Un correo repetido lo rechaza la restricción UNIQUE."
+  ],
+  [
+   5.77,
+   8.42,
+   "Un correo sin arroba lo detiene un disparador."
+  ],
+  [
+   8.7,
+   11.36,
+   "Y un nombre vacío lo detiene la aplicación."
+  ],
+  [
+   11.64,
+   13.8,
+   "Al final siguen siendo seis clientes."
+  ]
+ ],
+ "validacion2": [
+  [
+   0.0,
+   3.42,
+   "En servicios, una duración de cero minutos no pasa el CHECK."
+  ],
+  [
+   3.7,
+   6.92,
+   "Con sesenta minutos, el servicio Tinte sí se guarda."
+  ]
+ ],
+ "eliminacion": [
+  [
+   0.0,
+   3.95,
+   "Para eliminar: Ricardo no tiene citas, así que se borra sin problema."
+  ],
+  [
+   4.23,
+   9.99,
+   "María López sí tiene citas, y la llave foránea no deja borrarla, así que sus citas quedan intactas."
+  ]
+ ],
+ "triggers": [
+  [
+   0.0,
+   1.77,
+   "Ahora, los temas del semestre."
+  ],
+  [
+   2.05,
+   3.65,
+   "Primero, los disparadores."
+  ],
+  [
+   3.93,
+   8.92,
+   "Si insertamos a mano una copia de la cita uno, el disparador de traslape la rechaza."
+  ],
+  [
+   9.2,
+   12.63,
+   "Otro disparador no deja guardar tareas con título vacío."
+  ]
+ ],
+ "transacciones": [
+  [
+   0.0,
+   1.62,
+   "Segundo, transacciones."
+  ],
+  [
+   1.9,
+   5.34,
+   "Abrimos una, insertamos un cliente de prueba y ya hay seis."
+  ],
+  [
+   5.62,
+   7.64,
+   "Con ROLLBACK regresamos a cinco."
+  ],
+  [
+   7.92,
+   12.92,
+   "La aplicación hace lo mismo con su método tx: si algo falla, no se guarda nada."
+  ]
+ ],
+ "vistas": [
+  [
+   0.0,
+   2.71,
+   "Tercero, vistas y consultas con funciones."
+  ],
+  [
+   2.99,
+   9.05,
+   "La vista de resumen de servicios usa COUNT, SUM, COALESCE y ROUND para sacar las citas y el ingreso estimado."
+  ],
+  [
+   9.33,
+   15.31,
+   "También calculamos la carga de cada persona con AVG, y el dominio del correo con funciones de texto."
+  ]
+ ],
+ "udf": [
+  [
+   0.0,
+   2.49,
+   "Cuarto, funciones definidas por el usuario."
+  ],
+  [
+   2.77,
+   6.99,
+   "SQLite no tiene CREATE FUNCTION, así que las programamos en Python."
+  ],
+  [
+   7.27,
+   12.26,
+   "hora_local pasa la hora UTC a la de México, y dia_semana regresa el nombre del día."
+  ]
+ ],
+ "roles": [
+  [
+   0.0,
+   1.9,
+   "Quinto, roles y privilegios."
+  ],
+  [
+   2.18,
+   5.57,
+   "SQLite no tiene GRANT, así que usamos su autorizador."
+  ],
+  [
+   5.85,
+   8.28,
+   "El lector solo puede consultar vistas."
+  ],
+  [
+   8.56,
+   10.98,
+   "El operador puede insertar, pero no borrar."
+  ],
+  [
+   11.26,
+   13.03,
+   "Y el administrador puede todo."
+  ]
+ ],
+ "conectividad": [
+  [
+   0.0,
+   2.12,
+   "Sexto, la conectividad con Python."
+  ],
+  [
+   2.4,
+   10.18,
+   "La clase Database abre la conexión, activa las llaves foráneas y usa consultas con parámetros para evitar inyección SQL."
+  ],
+  [
+   10.46,
+   13.25,
+   "La API y las pantallas pasan por esa clase."
+  ]
+ ],
+ "persistencia": [
+  [
+   0.0,
+   1.8,
+   "Por último, la persistencia."
+  ],
+  [
+   2.08,
+   4.89,
+   "Apagamos el servidor y lo volvemos a prender."
+  ],
+  [
+   5.17,
+   10.38,
+   "El servicio Tinte que registramos sigue ahí, porque los datos se guardan en el archivo de la base."
+  ]
+ ],
+ "cierre": [
+  [
+   0,
+   4.43,
+   "Para cerrar, esta es la lista de lo que pedía la actividad."
+  ],
+  [
+   4.73,
+   11.83,
+   "Todo quedó cubierto: diseño, operaciones desde la interfaz, validaciones y seis temas del semestre."
+  ],
+  [
+   12.13,
+   14.23,
+   "Gracias por su atención."
+  ]
+ ],
+ "intro": []
+}

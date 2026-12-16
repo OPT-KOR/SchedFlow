@@ -1,0 +1,55 @@
+<style>
+#slide:has(.nt){padding:0;background:#fff}
+.nt{height:100%;font-family:"Segoe UI",system-ui,sans-serif;color:#37352f;background:#fff;overflow:hidden}
+.nt .cover{height:96px;background:linear-gradient(120deg,#0f766e,#14b8a6 55%,#99f6e4)}
+.nt .pg{max-width:1500px;margin:0 auto;padding:0 40px;position:relative}
+.nt .ico{font-size:84px;line-height:1;margin-top:-44px;font-size:72px;animation:nPop .5s .1s cubic-bezier(.34,1.56,.64,1) both}
+.nt h1{font-size:44px;font-weight:700;margin:8px 0 10px}
+.nt .props{display:grid;grid-template-columns:200px 1fr;gap:4px 0;font-size:19px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #e9e9e7}
+.nt .props .p{color:#9b9a97} .nt .tag{display:inline-block;padding:1px 10px;border-radius:4px;font-size:18px}
+.nt .cols{display:flex;gap:70px}.nt .ncol{flex:1}
+.nt h2{font-size:28px;font-weight:700;margin:12px 0 8px;animation:nIn .4s both}
+.nt .td{display:flex;align-items:center;gap:14px;font-size:22px;padding:4px 4px;animation:nPop .45s var(--d) cubic-bezier(.34,1.56,.64,1) both;transform-origin:left center}
+.nt .cb{width:24px;height:24px;flex:none;border:2px solid #37352f;border-radius:4px;display:flex;align-items:center;justify-content:center;animation:nCb .25s calc(var(--d) + .35s) both}
+.nt .cb svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:16;stroke-dashoffset:16;animation:nTick .3s calc(var(--d) + .45s) forwards}
+.nt .tx{background:linear-gradient(#9b9a97,#9b9a97) no-repeat 0 55%/0 2px;animation:nTach .35s calc(var(--d) + .5s) forwards,nGris .2s calc(var(--d) + .5s) forwards}
+@keyframes nPop{0%{opacity:0;transform:scale(.7)}100%{opacity:1;transform:scale(1)}}
+@keyframes nIn{from{opacity:0}to{opacity:1}}
+@keyframes nCb{0%{background:#fff;transform:scale(1)}60%{transform:scale(1.25)}100%{background:#2383e2;border-color:#2383e2;transform:scale(1)}}
+@keyframes nTick{to{stroke-dashoffset:0}}
+@keyframes nTach{to{background-size:100% 2px}}
+@keyframes nGris{to{color:#9b9a97}}
+</style>
+<div class="nt"><div class="cover"></div><div class="pg">
+ <div class="ico">✅</div>
+ <h1>Resumen · Evidencia final BD</h1>
+ <div class="props">
+  <span class="p">Materia</span><span>Taller de Base de Datos</span>
+  <span class="p">Equipo</span><span>OPT-KOR · ITESI</span>
+  <span class="p">Estado</span><span><span class="tag" style="background:#dbeddb;color:#1c3829">Terminado</span></span>
+ </div>
+ <div class="cols"><div class="ncol">
+<h2 style="animation-delay:0.60s">Lo que pedía la actividad</h2>
+<div class="td" style="--d:0.90s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Diagrama E-R actualizado</span></div>
+<div class="td" style="--d:1.32s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Script SQL con PK, FK, UNIQUE y CHECK</span></div>
+<div class="td" style="--d:1.74s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Registrar desde la interfaz</span></div>
+<div class="td" style="--d:2.16s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Consultar (vista v_agenda)</span></div>
+<div class="td" style="--d:2.58s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Actualizar un registro</span></div>
+<div class="td" style="--d:3.00s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Eliminar sin romper las llaves foráneas</span></div>
+<div class="td" style="--d:3.42s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Validar datos y mostrar errores</span></div>
+<div class="td" style="--d:3.84s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Revisar la base antes y después</span></div>
+<div class="td" style="--d:4.26s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Persistencia al reiniciar</span></div>
+</div>
+<div class="ncol">
+<h2 style="animation-delay:4.53s">Temas del semestre</h2>
+<div class="td" style="--d:4.83s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Disparadores (9)</span></div>
+<div class="td" style="--d:5.25s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Transacciones con ROLLBACK</span></div>
+<div class="td" style="--d:5.67s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Vistas y consultas con funciones</span></div>
+<div class="td" style="--d:6.09s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Funciones definidas por el usuario</span></div>
+<div class="td" style="--d:6.51s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Roles y privilegios</span></div>
+<div class="td" style="--d:6.93s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Conectividad con Python (sqlite3)</span></div>
+<h2 style="animation-delay:7.20s">Entregables</h2>
+<div class="td" style="--d:7.50s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Reporte PDF</span></div>
+<div class="td" style="--d:7.92s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Script schedflow_bd.sql</span></div>
+<div class="td" style="--d:8.34s"><span class="cb"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="tx">Video con subtítulos</span></div>
+</div></div></div></div>

@@ -1,0 +1,21 @@
+{
+ "portada": 11.05,
+ "arquitectura": 28.1,
+ "er": 18.59,
+ "estructura": 13.77,
+ "registro": 11.86,
+ "consulta": 8.65,
+ "actualizacion": 9.1,
+ "validacion1": 13.8,
+ "validacion2": 6.92,
+ "eliminacion": 9.99,
+ "triggers": 12.63,
+ "transacciones": 12.92,
+ "vistas": 15.31,
+ "udf": 12.26,
+ "roles": 13.03,
+ "conectividad": 13.25,
+ "persistencia": 10.38,
+ "cierre": 14.23,
+ "intro": 8.4
+}
