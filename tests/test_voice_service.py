@@ -77,3 +77,61 @@ def test_voice_api_disabled_without_service():
     c = TestClient(create_api(app))
     assert c.get("/api/voz/config").json() == {"disponible": False}
     assert c.post("/api/voz/hablar", json={"texto": "hola"}).status_code == 503
+
+
+def test_voces_kokoro_aparecen_primero_si_esta_el_modelo(tmp_path, monkeypatch):
+    import importlib.util
+    (tmp_path / "es_MX-claude-high.onnx").write_bytes(b"")
+    (tmp_path / "es_MX-claude-high.onnx.json").write_text("{}")
+    svc = VoiceService(None, "Jarvis", None, tmp_path)
+    assert svc.installed_voices() == ["es_MX-claude-high"]          # sin modelo de Kokoro: sólo Piper
+    (tmp_path / "kokoro").mkdir()
+    (tmp_path / "kokoro" / "kokoro-v1.0.onnx").write_bytes(b"")
+    (tmp_path / "kokoro" / "voices-v1.0.bin").write_bytes(b"")
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: object())
+    assert svc.installed_voices() == ["kokoro-em_alex", "kokoro-ef_dora", "kokoro-em_santa", "es_MX-claude-high"]
+
+
+def test_pide_escribir_el_correo_y_lo_escrito_avanza_la_voz():
+    app, s = svc()
+    r = s.handle_heard("v9", "Jarvis, quiero un corte mañana a las 11 de la mañana", "despertar")
+    assert r["estado"] == "PEDIR_CORREO" and "Escríbelo abajo" in r["respuesta"]
+    api = TestClient(create_api(app, voice=s))
+    d = api.post("/api/chat", json={"session_id": "v9", "message": "ana.lopez@gmail.com"}).json()
+    assert d["estado"] == "PEDIR_NOMBRE"
+    r = s.handle_heard("v9", "Ana López", "conversacion")   # el nombre ya no se trata como correo
+    assert r["correo"] is None and "Escríbelo abajo" not in r["respuesta"]
+
+
+def test_animacion_solo_cuando_la_accion_se_ejecuto():
+    from schedflow.agent import animacion_de
+    ok = lambda h, **kw: {"herramienta": h, "ok": True, **kw}    # noqa: E731
+    assert animacion_de({"herramientas": [ok("consultar_disponibilidad"), ok("crear_cita")]}) == "agendar"
+    assert animacion_de({"herramientas": [{"herramienta": "crear_cita", "ok": False}]}) is None
+    assert animacion_de({"herramientas": [ok("eliminar_tarea")]}) == "tirar"
+    assert animacion_de({"herramientas": [ok("actualizar_estado_tarea", estado="IN_PROGRESS")]}) is None
+    assert animacion_de({"herramientas": [ok("actualizar_estado_tarea", estado="DONE")]}) == "palomear"
+    assert animacion_de({}) is None
+
+
+def test_chat_devuelve_la_animacion_al_confirmar():
+    app = mk()
+    api = TestClient(create_api(app))
+    say = lambda m: api.post("/api/chat", json={"session_id": "an1", "message": m}).json()   # noqa: E731
+    assert say("anota pagar la luz el viernes")["animacion"] == "anotar"
+    assert say("borra la tarea 1")["animacion"] is None              # todavía sólo pregunta
+    assert say("sí")["animacion"] == "tirar"
+
+
+def test_titulo_de_tarea_sin_para_colgando():
+    app = mk()
+    r = app.agent.handle("tt1", "anota pagar la luz para el viernes")
+    assert "«pagar la luz»" in r.text
+
+
+def test_esperando_correo_un_no_cancela_y_no_se_pega_como_correo():
+    _, s = svc()
+    r = s.handle_heard("v10", "Jarvis, quiero un corte mañana a las 11 de la mañana", "despertar")
+    assert r["estado"] == "PEDIR_CORREO"
+    r = s.handle_heard("v10", "No, mejor déjalo así.", "conversacion")
+    assert r["correo"] is None and r["estado"] == "INICIO" and "correo" not in r["respuesta"].lower()

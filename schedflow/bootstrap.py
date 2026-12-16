@@ -69,7 +69,8 @@ def build_app(db_path: str = ":memory:", negocio: str | dict | None = None, cale
 
 def load_dotenv(path: Path | None = None) -> None:
     """Lector mínimo de .env (KEY=VALUE); no pisa variables ya definidas en el entorno."""
-    f = path or ROOT / ".env"
+    # instalado con el .exe, el código queda en una carpeta y los datos del usuario (.env, BD, logs) en otra
+    f = path or Path(os.getenv("SCHEDFLOW_ENV_FILE") or ROOT / ".env")
     if not f.exists():
         return
     for line in f.read_text(encoding="utf-8").splitlines():

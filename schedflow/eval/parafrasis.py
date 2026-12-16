@@ -244,7 +244,7 @@ def outcome(r, st_ipend) -> str:
         return "AGENDA"
     if st_ipend and st_ipend.get("flow"):                # «¿Quieres …? Responde sí o no»: confirmación de intención
         return "?" + st_ipend["flow"]
-    if t.startswith(("✅ Tarea", "Sí. Dime, por ejemplo")):
+    if t.startswith(("✅ Tarea", "Sí. Dime qué anoto")):
         return "tarea"
     if t.startswith(("Tus tareas", "No tienes tareas")):
         return "TAREAS"

@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual de usuario · Jarvis (SchedFlow)</title>
+<style>
+  @page { size: Letter; margin: 16mm 16mm 16mm 16mm; }
+  :root { --az: #1d4ed8; --az2: #dbeafe; --gr: #475569; --ln: #e2e8f0; --ok: #15803d; --wa: #b45309; }
+  * { box-sizing: border-box; }
+  body { font: 11pt/1.45 "Segoe UI", system-ui, sans-serif; color: #0f172a; margin: 0; background: #fff; }
+  h1, h2, h3 { line-height: 1.2; }
+  h2 { font-size: 17pt; color: var(--az); border-bottom: 2px solid var(--az2); padding-bottom: 4px; margin: 0 0 10px;
+       break-after: avoid; }
+  h2 .n { display: inline-block; min-width: 1.6em; }
+  h3 { font-size: 12.5pt; margin: 16px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  section { break-before: page; }
+  section.cont { break-before: auto; margin-top: 22px; }
+  img { display: block; max-width: 100%; border: 1px solid var(--ln); border-radius: 6px; margin: 6px auto; }
+  img.md { max-width: 78%; } img.conv { max-width: 72%; } img.conv.ag { max-width: 50%; margin: 3px auto; } img.sm { max-width: 60%; } img.xs { max-width: 48%; }
+  figure { margin: 8px 0 12px; break-inside: avoid; }
+  figcaption { text-align: center; color: var(--gr); font-size: 9.5pt; margin-top: 2px; }
+  ol.pasos { padding-left: 0; list-style: none; counter-reset: p; margin: 8px 0; }
+  section#agendar ol.pasos > li { margin-bottom: 4px; }
+  ol.pasos > li { counter-increment: p; position: relative; padding-left: 34px; margin: 0 0 10px; break-inside: avoid; }
+  ol.pasos > li::before { content: counter(p); position: absolute; left: 0; top: 0; width: 24px; height: 24px;
+    border-radius: 50%; background: var(--az); color: #fff; font-weight: 700; font-size: 10.5pt; display: grid; place-items: center; }
+  .di { font-family: "Segoe UI", sans-serif; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 6px;
+        padding: 1px 7px; white-space: nowrap; font-weight: 600; color: #3730a3; }
+  .nota, .ojo, .tip { border-radius: 8px; padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
+  .nota { background: #f1f5f9; border-left: 4px solid var(--gr); }
+  .tip { background: #f0fdf4; border-left: 4px solid var(--ok); }
+  .ojo { background: #fffbeb; border-left: 4px solid var(--wa); }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 10.5pt; break-inside: auto; }
+  th, td { border: 1px solid var(--ln); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; }
+  tr { break-inside: avoid; }
+  code, .ruta { font-family: Consolas, monospace; font-size: 9.8pt; background: #f1f5f9; padding: 1px 4px; border-radius: 4px; }
+  .doble { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #f59e0b;
+         color: #111; font-weight: 700; font-size: 10pt; border: 2px solid #fff; box-shadow: 0 0 0 1px #d97706; }
+
+  /* portada */
+  .portada { height: 245mm; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .portada h1 { font-size: 34pt; margin: 0 0 4px; letter-spacing: .02em; }
+  .portada .sub { font-size: 15pt; color: var(--gr); margin: 0 0 22px; }
+  .portada img { max-width: 82%; }
+  .portada .pie { margin-top: 26px; color: var(--gr); font-size: 10.5pt; }
+  /* índice */
+  .indice { columns: 2; column-gap: 26px; padding: 0; list-style: none; margin: 8px 0; }
+  .indice li { padding: 3px 0; border-bottom: 1px dotted var(--ln); break-inside: avoid; }
+  .indice b { color: var(--az); display: inline-block; width: 1.8em; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ PORTADA -->
+<div class="portada">
+  <h1>Manual de usuario</h1>
+  <p class="sub">Jarvis · SchedFlow — tu agenda por voz</p>
+  <img src="img/04_pantalla_limpia.png" alt="Pantalla principal de Jarvis">
+  <p class="pie">Versión 1.1.0 · Equipo OPT-KOR · ITESI · Lenguajes y Autómatas · Diciembre 2026</p>
+</div>
+
+<!-- ============================================================ ÍNDICE -->
+<section>
+  <h2>Contenido</h2>
+  <ol class="indice">
+    <li><b>1</b>¿Qué es Jarvis?</li>
+    <li><b>2</b>Requisitos</li>
+    <li><b>3</b>Instalar</li>
+    <li><b>4</b>Primera vez que lo abres</li>
+    <li><b>5</b>Conoce la pantalla</li>
+    <li><b>6</b>Cómo hablarle</li>
+    <li><b>7</b>Agendar una cita</li>
+    <li><b>8</b>Ver tus citas y horarios libres</li>
+    <li><b>9</b>Cambiar una cita (reprogramar)</li>
+    <li><b>10</b>Cancelar una cita</li>
+    <li><b>11</b>Tareas</li>
+    <li><b>12</b>Si algo sale mal en la plática</li>
+    <li><b>13</b>Ajustes de voz</li>
+    <li><b>14</b>Chat de texto</li>
+    <li><b>15</b>Frases útiles (resumen)</li>
+    <li><b>16</b>Conectar Google Calendar, Notion y correo</li>
+    <li><b>17</b>Solución de problemas</li>
+    <li><b>18</b>Desinstalar</li>
+    <li><b>19</b>Reportar errores</li>
+  </ol>
+
+  <section class="cont">
+  <h2><span class="n">1</span>¿Qué es Jarvis?</h2>
+  <p>Jarvis es un asistente que <b>organiza tu agenda</b>: le pides con tus palabras (hablando o escribiendo) que agende,
+    mueva o cancele una cita, o que anote una tarea, y él lo hace. Funciona <b>en tu computadora</b>: el modelo de
+    lenguaje, el reconocimiento de voz y la voz corren de forma local.</p>
+  <div class="nota"><b>Regla de oro:</b> Jarvis <b>nunca guarda, mueve ni borra nada sin preguntarte</b>
+    «¿Confirmas? (sí/no)». Si dices «no», no cambia nada.</div>
+  </section>
+</section>
+
+<!-- ============================================================ 2 REQUISITOS -->
+<section>
+  <h2><span class="n">2</span>Requisitos</h2>
+  <table>
+    <tr><th style="width:32%">Qué</th><th>Mínimo</th><th>Recomendado</th></tr>
+    <tr><td>Sistema</td><td colspan="2">Windows 10 u 11 de 64 bits</td></tr>
+    <tr><td>Memoria RAM</td><td>8 GB</td><td>16 GB</td></tr>
+    <tr><td>Espacio libre en disco</td><td>8 GB</td><td>12 GB</td></tr>
+    <tr><td>Tarjeta de video</td><td>No es necesaria</td><td>NVIDIA con 6 GB o más (responde más rápido)</td></tr>
+    <tr><td>Internet</td><td colspan="2">Sólo la <b>primera vez</b>, para descargar lo necesario. Después funciona sin internet
+      (salvo Google Calendar, Notion y correo, que son opcionales).</td></tr>
+    <tr><td>Micrófono y bocinas</td><td colspan="2">Para hablarle y escucharlo. Sin micrófono puedes <b>escribirle</b>.</td></tr>
+  </table>
+
+  <h3>¿Qué modelo de lenguaje se descarga?</h3>
+  <p>Jarvis lo elige solo, según tu computadora:</p>
+  <table>
+    <tr><th>Tu computadora</th><th>Modelo</th><th>Tamaño aprox.</th></tr>
+    <tr><td>Tarjeta NVIDIA con 6 GB o más</td><td>Qwen3 8B</td><td>5.2 GB</td></tr>
+    <tr><td>Sin esa tarjeta y con 8 GB de RAM o más</td><td>Qwen3 4B</td><td>2.5 GB</td></tr>
+    <tr><td>Menos de 8 GB de RAM</td><td>Qwen3 1.7B</td><td>1.4 GB</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 3 INSTALAR -->
+<section>
+  <h2><span class="n">3</span>Instalar</h2>
+  <ol class="pasos">
+    <li>Descarga el archivo <b>Jarvis-SchedFlow-Setup.exe</b> y ábrelo con doble clic.
+      <div class="ojo">Si Windows muestra «Windows protegió su PC», pulsa <b>Más información → Ejecutar de todas formas</b>.
+        Aparece porque el instalador no tiene firma digital comercial.</div></li>
+    <li>Deja marcado <b>«Solo para mí»</b> (no pide permisos de administrador) y pulsa <b>Instalar</b>.
+      <figure><img class="sm" src="img/01_instalador.png" alt=""><figcaption>Elegir para quién se instala.</figcaption></figure></li>
+    <li>En unos segundos termina. Deja marcado <b>«Ejecutar Jarvis»</b> y pulsa <b>Terminar</b>.
+      <figure><img class="sm" src="img/02_terminar.png" alt=""><figcaption>Instalación terminada.</figcaption></figure></li>
+  </ol>
+  <p>Se crean accesos directos <b>Jarvis</b> en el escritorio y en el menú Inicio.</p>
+</section>
+
+<!-- ============================================================ 4 PRIMERA VEZ -->
+<section>
+  <h2><span class="n">4</span>Primera vez que lo abres</h2>
+  <p>La primera vez, Jarvis <b>descarga e instala solo</b> lo que necesita. Verás esta pantalla con 6 pasos:</p>
+  <figure><img class="md" src="img/03_preparando.png" alt=""><figcaption>Preparación de la primera ejecución.</figcaption></figure>
+  <table>
+    <tr><th style="width:30%">Paso</th><th>Qué hace</th></tr>
+    <tr><td>Python 3.12</td><td>Instala el motor con el que funciona Jarvis (sólo para Jarvis; no toca otros programas).</td></tr>
+    <tr><td>Librerías de SchedFlow</td><td>Descarga los componentes del asistente.</td></tr>
+    <tr><td>Ollama</td><td>Instala el programa que ejecuta el modelo de lenguaje (si no lo tienes).</td></tr>
+    <tr><td>Modelo de lenguaje Qwen3</td><td>Descarga el modelo (el paso más largo; ver tabla de tamaños).</td></tr>
+    <tr><td>Reconocimiento de voz</td><td>Descarga el modelo que entiende lo que dices.</td></tr>
+    <tr><td>Configuración</td><td>Crea tu archivo de configuración, sin contraseñas.</td></tr>
+  </table>
+  <div class="tip"><b>¿Cuánto tarda?</b> Depende de tu internet, sobre todo por el modelo. Sólo pasa <b>una vez</b>:
+    las siguientes veces Jarvis abre directo.</div>
+  <div class="ojo"><b>Si se corta el internet</b>, aparece el mensaje «No se pudo terminar» con dos botones:
+    <b>Reintentar</b> (sigue donde se quedó, no empieza de cero) y <b>Ver registro</b> (abre el detalle del error).
+    Si falla un paso opcional (Ollama, modelo o voz), Jarvis abre igual y lo vuelve a intentar la próxima vez.</div>
+</section>
+
+<!-- ============================================================ 5 PANTALLA -->
+<section>
+  <h2><span class="n">5</span>Conoce la pantalla</h2>
+  <figure><img src="img/04_pantalla.png" alt=""><figcaption>Pantalla principal.</figcaption></figure>
+  <table>
+    <tr><th style="width:8%">#</th><th style="width:28%">Elemento</th><th>Para qué sirve</th></tr>
+    <tr><td><span class="num">1</span></td><td>Orbe</td><td>Se mueve cuando Jarvis escucha o habla. <b>Clic en el orbe</b> = hablar sin decir «Jarvis».</td></tr>
+    <tr><td><span class="num">2</span></td><td>Estado y respuestas</td><td>Dice qué está haciendo (<i>Escuchando…</i>, <i>Pensando…</i>, <i>Hablando…</i>),
+      lo que entendió («Tú: …») y su respuesta.</td></tr>
+    <tr><td><span class="num">3</span></td><td>Cuadro de texto</td><td>Escribe aquí si no quieres hablar. Pulsa <b>Enter</b> para enviar.</td></tr>
+    <tr><td><span class="num">4</span></td><td>Micrófono</td><td>Silencia o activa el micrófono (tecla <b>M</b>).</td></tr>
+    <tr><td><span class="num">5</span></td><td>Chat de texto</td><td>Abre la versión tipo chat (sección 14).</td></tr>
+    <tr><td><span class="num">6</span></td><td>Ajustes</td><td>Voz, velocidad y micrófono (sección 13).</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 6 HABLARLE -->
+<section>
+  <h2><span class="n">6</span>Cómo hablarle</h2>
+  <table>
+    <tr><th style="width:42%">Quiero…</th><th>Haz esto</th></tr>
+    <tr><td>Empezar a hablar</td><td>Di <span class="di">Jarvis, …</span> y tu petición. Ej.: <span class="di">Jarvis, agenda una reunión mañana a las 5</span></td></tr>
+    <tr><td>Hablar sin decir su nombre</td><td>Clic en el orbe o barra <b>espaciadora</b>.</td></tr>
+    <tr><td>Interrumpirlo mientras habla</td><td>Di <span class="di">Jarvis</span>.</td></tr>
+    <tr><td>Callarlo</td><td>Tecla <b>Esc</b>.</td></tr>
+    <tr><td>Silenciar el micrófono</td><td>Botón <span class="num">4</span> o tecla <b>M</b>.</td></tr>
+    <tr><td>Escribir en lugar de hablar</td><td>Cuadro de texto <span class="num">3</span> + <b>Enter</b>.</td></tr>
+    <tr><td>Saber qué puede hacer</td><td>Pregunta <span class="di">¿Qué puedes hacer?</span></td></tr>
+  </table>
+  <figure><img class="conv" src="img/70_ayuda.png" alt=""><figcaption>Respuesta a «¿Qué puedes hacer?».</figcaption></figure>
+  <div class="tip"><b>Consejos:</b> habla normal y cerca del micrófono; di una cosa a la vez; puedes decir fechas
+    como «mañana», «el lunes», «el 15 de diciembre» y horas como «a las 5 pm» o «a las 10».</div>
+  <div class="nota">La primera respuesta del día puede tardar unos segundos más: el modelo se está cargando.</div>
+</section>
+
+<!-- ============================================================ 7 AGENDAR -->
+<section id="agendar">
+  <h2><span class="n">7</span>Agendar una cita</h2>
+  <p>Jarvis te pregunta, uno por uno, los datos que falten. Ejemplo real:</p>
+  <ol class="pasos">
+    <li>Pide la cita: <span class="di">Agenda una reunión el lunes a las 10 am</span>. Te pregunta de qué es.
+      <figure><img class="conv ag" src="img/10_agendar_1.png" alt=""></figure></li>
+    <li>Di el motivo: <span class="di">revisar el proyecto integrador</span>. Te pide tu correo.
+      <figure><img class="conv ag" src="img/11_agendar_2.png" alt=""></figure></li>
+    <li>Di tu correo: <span class="di">demo@ejemplo.com</span>. Te pregunta a nombre de quién.
+      <figure><img class="conv ag" src="img/12_agendar_3.png" alt=""></figure></li>
+    <li>Di el nombre: <span class="di">Equipo OPT-KOR</span>. Jarvis <b>repite todo</b> y pregunta «¿Confirmas?».
+      <figure><img class="conv ag" src="img/13_agendar_4.png" alt=""></figure></li>
+    <li>Di <span class="di">sí</span>. Sólo entonces se guarda la cita y te da su número.
+      <figure><img class="conv ag" src="img/14_agendar_5.png" alt=""></figure></li>
+  </ol>
+  <div class="nota">Si ya diste tu correo antes, Jarvis recuerda tu nombre y se salta esa pregunta.</div>
+  <div class="tip">Tipos de cita del ejemplo: <b>Cita</b> (30 min), <b>Reunión</b> (60 min) y <b>Llamada</b> (15 min).
+    Si no dices cuál, Jarvis te da a elegir.</div>
+  <div class="nota"><b>¿Horario ocupado o fuera de horario?</b> Jarvis responde «Ese horario no está disponible» y te da 4 opciones cercanas. Contesta con el <b>número</b>, di otra fecha u hora, o di <span class="di">lista de espera</span> para apuntarte en la lista de espera.</div>
+</section>
+
+<!-- ============================================================ 8 CONSULTAR -->
+<section>
+  <h2><span class="n">8</span>Ver tus citas y horarios libres</h2>
+  <h3>Tus citas</h3>
+  <p>Di <span class="di">¿Qué citas tengo?</span> o <span class="di">¿Qué tengo el lunes?</span></p>
+  <div class="nota">Si te pide tu correo o teléfono, da <b>el mismo que usaste al agendar</b>: así encuentra tus citas.</div>
+  <figure><img class="conv" src="img/20_consultar.png" alt=""></figure>
+  <h3>Horarios libres</h3>
+  <p>Di <span class="di">¿Qué horarios hay libres el martes?</span></p>
+  <figure><img class="conv" src="img/21_libres.png" alt=""></figure>
+  <p>También: <span class="di">¿Qué hora es?</span>, <span class="di">¿Cuál es el horario?</span>,
+    <span class="di">¿Qué servicios hay?</span></p>
+</section>
+
+<!-- ============================================================ 9 REPROGRAMAR / 10 CANCELAR -->
+<section>
+  <h2><span class="n">9</span>Cambiar una cita (reprogramar)</h2>
+  <ol class="pasos">
+    <li>Di qué cita y a cuándo: <span class="di">Cambia mi reunión del lunes al martes a las 12</span>.
+      <figure><img class="conv" src="img/30_reprogramar.png" alt=""></figure></li>
+    <li>Revisa y di <span class="di">sí</span>.
+      <figure><img class="conv" src="img/31_reprogramado.png" alt=""></figure></li>
+  </ol>
+
+  <section class="cont">
+  <h2><span class="n">10</span>Cancelar una cita</h2>
+  <ol class="pasos">
+    <li>Di <span class="di">Cancela mi reunión del martes</span>.
+      <figure><img class="conv" src="img/40_cancelar.png" alt=""></figure></li>
+    <li>Di <span class="di">sí</span> para cancelarla (o <span class="di">no</span> para dejarla).
+      <figure><img class="conv" src="img/41_cancelada.png" alt=""></figure></li>
+  </ol>
+  </section>
+</section>
+
+<!-- ============================================================ 11 TAREAS -->
+<section>
+  <h2><span class="n">11</span>Tareas</h2>
+  <p>Además de citas, Jarvis guarda pendientes.</p>
+  <table>
+    <tr><th style="width:30%">Quiero…</th><th>Di…</th></tr>
+    <tr><td>Anotar una tarea</td><td><span class="di">Anota entregar el manual de usuario para el viernes</span></td></tr>
+    <tr><td>Ver mis tareas</td><td><span class="di">¿Qué tareas tengo?</span></td></tr>
+    <tr><td>Marcarla como hecha</td><td><span class="di">Marca como hecha la tarea 1</span></td></tr>
+    <tr><td>Borrar una tarea</td><td><span class="di">Borra la tarea 1</span></td></tr>
+  </table>
+  <figure><img class="conv" src="img/50_tarea.png" alt=""><figcaption>Anotar.</figcaption></figure>
+  <figure><img class="conv" src="img/51_tareas.png" alt=""><figcaption>Ver la lista.</figcaption></figure>
+  <figure><img class="conv" src="img/52_completar.png" alt=""><figcaption>Marcar como hecha.</figcaption></figure>
+  <div class="nota">Si conectas Notion (sección 16), cada tarea aparece también en tu tabla de Notion.</div>
+</section>
+
+<!-- ============================================================ 12 ERRORES EN LA PLÁTICA -->
+<section>
+  <h2><span class="n">12</span>Si algo sale mal en la plática</h2>
+  <p>Jarvis revisa lo que pides antes de hacerlo. Estos son los casos más comunes:</p>
+  <h3>Una fecha que no existe</h3>
+  <p><span class="di">Agenda una reunión el 31 de febrero a las 10</span> → te avisa y no agenda nada con esa fecha.</p>
+  <figure><img class="conv" src="img/60_fecha_invalida.png" alt=""></figure>
+  <table>
+    <tr><th style="width:40%">Situación</th><th>Qué hace Jarvis / qué haces tú</th></tr>
+    <tr><td>Contestas otra cosa cuando pregunta «¿Confirmas?»</td><td>Te recuerda: «Necesito un sí para confirmar o un no para cancelar».</td></tr>
+    <tr><td>Te equivocaste en un dato</td><td>Di <span class="di">corrige el correo</span> (o <i>el nombre</i>, <i>la hora</i>…).</td></tr>
+    <tr><td>Ya no quieres seguir</td><td>Di <span class="di">no</span> o <span class="di">cancelar</span>: no se guarda nada.</td></tr>
+    <tr><td>Fecha en el pasado</td><td>Te avisa («Esa fecha ya pasó») y te pide otra.</td></tr>
+    <tr><td>Horario ocupado o fuera de horario</td><td>Te ofrece 4 horarios cercanos: elige con el número, di otra hora o «lista de espera».</td></tr>
+    <tr><td>No te entendió</td><td>Te pide que lo digas de otra forma. Prueba una frase de la sección 15.</td></tr>
+    <tr><td>Quieres empezar de cero</td><td>Escribe <code>/reset</code>.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 13 AJUSTES -->
+<section>
+  <h2><span class="n">13</span>Ajustes de voz</h2>
+  <p>Pulsa el engrane <span class="num">6</span>:</p>
+  <figure><img class="md" src="img/72_ajustes.png" alt=""><figcaption>Panel de ajustes.</figcaption></figure>
+  <table>
+    <tr><th style="width:34%">Ajuste</th><th>Para qué</th></tr>
+    <tr><td>Voz</td><td>Elegir la voz con la que habla (incluye una voz de México).</td></tr>
+    <tr><td>Velocidad</td><td>Más lento o más rápido. También puedes decir <span class="di">habla más despacio</span>.</td></tr>
+    <tr><td>Probar voz</td><td>Escuchar cómo suena.</td></tr>
+    <tr><td>Sensibilidad</td><td>Súbela si no te escucha; bájala si se activa con ruido.</td></tr>
+    <tr><td>Silencio para terminar la frase</td><td>Cuánto espera callado antes de responder. Súbelo si te corta.</td></tr>
+    <tr><td>Ver voces en español</td><td>Descargar más voces (requiere internet una sola vez).</td></tr>
+  </table>
+  <figure><img class="conv" src="img/71_despacio.png" alt=""><figcaption>Cambiar la velocidad hablando.</figcaption></figure>
+</section>
+
+<!-- ============================================================ 14 CHAT -->
+<section>
+  <h2><span class="n">14</span>Chat de texto</h2>
+  <div class="doble">
+    <figure><img src="img/80_chat.png" alt=""><figcaption>Chat con una cita que se canceló con «no».</figcaption></figure>
+    <div>
+      <p>Con el botón <span class="num">5</span> abres una vista tipo chat, útil si prefieres leer toda la conversación.</p>
+      <ol class="pasos">
+        <li>Escribe en el cuadro de abajo y pulsa <b>Enviar</b>.</li>
+        <li>Los botones rápidos (<i>Agendar una cita</i>, <i>Ver mis citas</i>…) escriben la frase por ti.</li>
+        <li>El botón 🎤 te deja dictar.</li>
+        <li>Marca <b>«Leer respuestas en voz alta»</b> si quieres oírlas.</li>
+      </ol>
+      <p>Funciona igual que la pantalla de voz: pregunta lo que falta y pide confirmación.</p>
+      <p>Para volver a la pantalla de voz, pulsa <b>← Volver a Jarvis</b> (arriba).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 15 FRASES -->
+<section>
+  <h2><span class="n">15</span>Frases útiles (resumen)</h2>
+  <table>
+    <tr><th style="width:28%">Para…</th><th>Ejemplo</th></tr>
+    <tr><td>Agendar</td><td><span class="di">Agenda una cita mañana a las 5 pm</span> · <span class="di">Agenda una llamada el viernes a las 10</span></td></tr>
+    <tr><td>Ver citas</td><td><span class="di">¿Qué citas tengo?</span> · <span class="di">¿Qué tengo el lunes?</span></td></tr>
+    <tr><td>Horarios libres</td><td><span class="di">¿Qué horarios hay libres el martes?</span></td></tr>
+    <tr><td>Reprogramar</td><td><span class="di">Cambia mi reunión del lunes al martes a las 12</span></td></tr>
+    <tr><td>Cancelar</td><td><span class="di">Cancela mi reunión del martes</span></td></tr>
+    <tr><td>Tareas</td><td><span class="di">Anota comprar papel para el jueves</span> · <span class="di">¿Qué tareas tengo?</span> · <span class="di">Marca como hecha la tarea 2</span></td></tr>
+    <tr><td>Confirmar / no</td><td><span class="di">sí</span> · <span class="di">no</span></td></tr>
+    <tr><td>Corregir</td><td><span class="di">Corrige la hora</span> · <span class="di">Corrige el correo</span></td></tr>
+    <tr><td>Voz</td><td><span class="di">Habla más despacio</span> · <span class="di">Habla más rápido</span> · <span class="di">Repite</span></td></tr>
+    <tr><td>Otros</td><td><span class="di">¿Qué hora es?</span> · <span class="di">¿Quién eres?</span> · <span class="di">Gracias</span></td></tr>
+  </table>
+  <h3>Comandos escritos</h3>
+  <table>
+    <tr><th style="width:28%">Comando</th><th>Qué hace</th></tr>
+    <tr><td><code>/citas</code></td><td>Lista tus citas.</td></tr>
+    <tr><td><code>/tareas</code></td><td>Lista tus tareas.</td></tr>
+    <tr><td><code>/tarea título @fecha</code></td><td>Anota una tarea rápido. Ej.: <code>/tarea pagar luz @2026-12-10</code></td></tr>
+    <tr><td><code>/estado id estado</code></td><td>Avanza una tarea al siguiente estado: TODO → IN_PROGRESS → REVIEW → DONE. Ej.: <code>/estado 1 IN_PROGRESS</code></td></tr>
+    <tr><td><code>/reset</code></td><td>Olvida la conversación actual y empieza de cero.</td></tr>
+    <tr><td><code>/ayuda</code></td><td>Muestra la ayuda.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 16 CONECTAR -->
+<section>
+  <h2><span class="n">16</span>Conectar Google Calendar, Notion y correo <small style="color:var(--gr);font-weight:400">(opcional)</small></h2>
+  <p>Sin conectar nada, Jarvis guarda todo en tu computadora. Si quieres que tus citas aparezcan en Google Calendar,
+    tus tareas en Notion o recibir correos de confirmación, edita tu <b>archivo de configuración</b>:</p>
+  <ol class="pasos">
+    <li>Pulsa <b>Windows + R</b>, escribe <code>%APPDATA%\Jarvis</code> y pulsa Enter.</li>
+    <li>Abre el archivo <b>.env</b> con el Bloc de notas.</li>
+    <li>Cambia lo que necesites (abajo), guarda y <b>cierra y vuelve a abrir Jarvis</b>.</li>
+  </ol>
+  <div class="ojo"><b>Importante:</b> las claves que pongas en <code>.env</code> son tuyas. <b>No compartas ese archivo</b>
+    ni lo subas a internet. El instalador nunca trae claves de nadie.</div>
+
+  <h3>Google Calendar</h3>
+  <ol class="pasos">
+    <li>En <b>Google Cloud Console</b> crea un proyecto, activa la <b>Google Calendar API</b> y crea una credencial
+      <b>OAuth de tipo «App de escritorio»</b>. Descarga el JSON.</li>
+    <li>Guárdalo como <code>credentials.json</code> dentro de <code>%APPDATA%\Jarvis</code>.</li>
+    <li>En <code>.env</code> cambia <code>SCHEDFLOW_CALENDAR=local</code> por <code>SCHEDFLOW_CALENDAR=google</code>.</li>
+    <li>Abre Jarvis: la primera vez se abre el navegador para que <b>des permiso</b> con tu cuenta de Google.</li>
+  </ol>
+  <figure><img class="md" src="img/91_google_calendar.png" alt=""><figcaption>Cita agendada por Jarvis en Google Calendar.</figcaption></figure>
+</section>
+
+<section>
+  <h3 style="margin-top:0">Notion (tareas)</h3>
+  <ol class="pasos">
+    <li>En <b>notion.so/my-integrations</b> crea una integración interna y copia su <b>token</b>.</li>
+    <li>En Notion crea una tabla (base de datos) con estas columnas:
+      <b>Name</b> (título), <b>Estado</b> (selección: TODO, IN_PROGRESS, REVIEW, DONE) y <b>Vence</b> (fecha).</li>
+    <li>En la tabla: <b>··· → Conexiones → agrega tu integración</b>.</li>
+    <li>Copia el <b>ID de la tabla</b>: son los 32 caracteres del enlace de la página, antes del <code>?</code>.</li>
+    <li>En <code>.env</code> quita el <code>#</code> y llena: <code>NOTION_TOKEN=…</code> y <code>NOTION_DATABASE_ID=…</code></li>
+  </ol>
+  <figure><img src="img/90_notion.png" alt=""><figcaption>Tabla de tareas en Notion.</figcaption></figure>
+
+  <h3>Correo de confirmación</h3>
+  <p>Para que Jarvis te mande un correo al agendar, quita el <code>#</code> de las líneas <code>SMTP_…</code> y llénalas.
+    Con Gmail usa <code>smtp.gmail.com</code>, puerto <code>587</code> y una <b>contraseña de aplicación</b>
+    (no tu contraseña normal). Sin esto, los correos se quedan guardados sin enviar.</p>
+
+  <h3>Otros ajustes del archivo</h3>
+  <table>
+    <tr><th style="width:42%">Línea</th><th>Para qué</th></tr>
+    <tr><td><code>SCHEDFLOW_ASISTENTE=Jarvis</code></td><td>Nombre con el que lo despiertas por voz.</td></tr>
+    <tr><td><code>OLLAMA_MODEL=…</code></td><td>Modelo de lenguaje que usa (ver sección 2).</td></tr>
+    <tr><td><code>SCHEDFLOW_LLM_MODE=off</code></td><td>Apaga el modelo de lenguaje: más rápido en PCs lentas, pero entiende menos frases.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 17 PROBLEMAS -->
+<section>
+  <h2><span class="n">17</span>Solución de problemas</h2>
+  <table>
+    <tr><th style="width:36%">Problema</th><th>Solución</th></tr>
+    <tr><td>«No se pudo terminar» en la primera vez</td><td>Revisa tu internet y pulsa <b>Reintentar</b>. Sigue donde se quedó.</td></tr>
+    <tr><td>No me escucha</td><td>Revisa que el micrófono no esté silenciado <span class="num">4</span> y que Windows le dé permiso
+      (Configuración → Privacidad → Micrófono). Sube la <b>Sensibilidad</b>.</td></tr>
+    <tr><td>Se activa solo con ruido</td><td>Baja la <b>Sensibilidad</b> o silencia el micrófono y escríbele.</td></tr>
+    <tr><td>Me corta antes de terminar</td><td>Sube <b>Silencio para terminar la frase</b>.</td></tr>
+    <tr><td>No oigo su voz</td><td>Revisa el volumen y las bocinas de Windows; pulsa <b>Probar voz</b> en Ajustes.</td></tr>
+    <tr><td>Responde lento</td><td>Es normal la primera vez del día. En PCs sin tarjeta de video cambia a un modelo más pequeño
+      (<code>OLLAMA_MODEL=qwen3:1.7b</code>) o pon <code>SCHEDFLOW_LLM_MODE=off</code>.</td></tr>
+    <tr><td>«El servidor se detuvo» / no abre</td><td>Cierra Jarvis y ábrelo de nuevo. Si sigue, revisa <code>server.log</code> (sección 19).</td></tr>
+    <tr><td>No aparecen las citas en Google Calendar</td><td>Revisa <code>SCHEDFLOW_CALENDAR=google</code> y <code>credentials.json</code>.
+      Si el permiso caducó, Jarvis abre el navegador para pedirlo de nuevo.</td></tr>
+    <tr><td>Sin internet</td><td>Agendar, consultar y tareas siguen funcionando en tu computadora. Lo de Google/Notion/correo
+      se manda cuando vuelve la conexión.</td></tr>
+    <tr><td>La ventana se ve en blanco</td><td>Pulsa <b>F5</b> para recargar.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 18 DESINSTALAR / 19 REPORTAR -->
+<section>
+  <h2><span class="n">18</span>Desinstalar</h2>
+  <ol class="pasos">
+    <li>Abre <b>Configuración → Aplicaciones → Aplicaciones instaladas</b>.</li>
+    <li>Busca <b>Jarvis</b> → <b>···</b> → <b>Desinstalar</b>.</li>
+    <li>Tus datos (citas, tareas y configuración) se quedan en <code>%APPDATA%\Jarvis</code> por si lo reinstalas.
+      Para borrarlos también, elimina esa carpeta.</li>
+    <li>Ollama y su modelo se quitan aparte, desde la misma lista de aplicaciones («Ollama»).</li>
+  </ol>
+
+  <section class="cont">
+  <h2><span class="n">19</span>Reportar errores</h2>
+  <p>Si algo no funciona, envía al equipo:</p>
+  <ol class="pasos">
+    <li><b>Qué hiciste</b> y <b>qué esperabas</b> (por ejemplo, la frase exacta que dijiste).</li>
+    <li>Una <b>captura de pantalla</b> (Windows + Shift + S).</li>
+    <li>Los registros, que están en <code>%APPDATA%\Jarvis</code>:
+      <code>setup.log</code> (instalación) y <code>server.log</code> (uso diario). El botón <b>Ver registro</b> abre el primero.</li>
+  </ol>
+  <div class="ojo">Antes de enviar, <b>no adjuntes</b> <code>.env</code>, <code>credentials.json</code> ni <code>token.json</code>:
+    contienen tus claves.</div>
+  <p style="margin-top:18px;color:var(--gr)">Equipo OPT-KOR · ITESI · Lenguajes y Autómatas</p>
+  </section>
+</section>
+
+</body>
+</html>

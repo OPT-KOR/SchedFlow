@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchedFlow · Base de datos</title>
+<style>
+  :root { --bg:#f5f7fa; --card:#fff; --ink:#1c2733; --muted:#6b7a8c; --brand:#0f766e; --line:#dbe3ea;
+          --ok:#15803d; --okbg:#ecfdf3; --bad:#b42318; --badbg:#fef3f2; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#10161c; --card:#18212a; --ink:#e6edf3; --muted:#8b9aab; --line:#2b3947;
+          --okbg:#0f2a1c; --badbg:#2d1414; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,sans-serif; background:var(--bg); color:var(--ink); padding:16px; }
+  .wrap { max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:1.5rem; } .sub { color:var(--muted); margin:0 0 12px; }
+  nav { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0; }
+  button, input, select { font:inherit; padding:7px 11px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  button { cursor:pointer; } button.on, button.pri { background:var(--brand); color:#fff; border-color:var(--brand); }
+  button.del { color:var(--bad); } button.del.arm { background:var(--bad); color:#fff; border-color:var(--bad); }
+  button.sm { padding:3px 9px; font-size:.82rem; }
+  form { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; background:var(--card); border:1px solid var(--line);
+         border-radius:10px; padding:12px; margin-bottom:10px; }
+  label { display:flex; flex-direction:column; font-size:.78rem; color:var(--muted); gap:3px; }
+  label.chk { flex-direction:row; align-items:center; gap:6px; font-size:.9rem; color:var(--ink); padding-bottom:8px; }
+  .formtit { width:100%; font-weight:600; font-size:.95rem; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); font-size:.86rem; }
+  th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; background:color-mix(in srgb, var(--line) 35%, var(--card)); }
+  tr.nuevo td { animation: flash 2.2s ease-out; }
+  @keyframes flash { from { background:#fff3b0; } to { background:transparent; } }
+  .msg { border-radius:8px; padding:9px 12px; margin:0 0 10px; display:none; }
+  .msg.ok { display:block; background:var(--okbg); color:var(--ok); border:1px solid color-mix(in srgb, var(--ok) 40%, transparent); }
+  .msg.bad { display:block; background:var(--badbg); color:var(--bad); border:1px solid color-mix(in srgb, var(--bad) 40%, transparent); }
+  .msg small { display:block; color:var(--muted); font-family:ui-monospace,Consolas,monospace; margin-top:2px; }
+  .scroll { overflow-x:auto; } .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pill { font-size:.75rem; padding:1px 8px; border-radius:99px; border:1px solid var(--line); }
+  .pill.agendada { color:var(--brand); } .pill.cancelada { color:var(--bad); text-decoration:line-through; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Base de datos</h1>
+  <p class="sub">Mantenimiento de clientes y servicios de SchedFlow (SQLite). Las reglas las aplica la base: llaves, UNIQUE, CHECK y disparadores.</p>
+  <p id="login"><input id="key" type="password" placeholder="Clave de administración" size="26"> <button id="go" class="pri">Entrar</button></p>
+  <div id="msg" class="msg"></div>
+  <nav id="tabs" hidden>
+    <button data-t="clientes">Clientes</button><button data-t="servicios">Servicios</button><button data-t="agenda">Agenda (vista)</button>
+  </nav>
+  <div id="panel"></div>
+</div>
+<script>
+let key = sessionStorage.getItem('sf_key') || '', cur = 'clientes', editando = null, resaltar = null;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const DEF = {
+  clientes: { url:'/api/admin/clientes', id:'cliente_id', titulo:'cliente',
+    campos:[['nombre','Nombre','text',26],['correo','Correo','text',26],['telefono','Teléfono','text',14]],
+    cols:[['cliente_id','#'],['nombre','Nombre'],['correo','Correo'],['telefono','Teléfono'],['total_citas','Citas','num'],['proxima_cita','Próxima cita']] },
+  servicios: { url:'/api/admin/servicios', id:'servicio_id', titulo:'servicio',
+    campos:[['nombre','Nombre','text',22],['duracion_min','Duración (min)','number',8],['precio','Precio ($)','number',8],['activo','Activo','check']],
+    cols:[['servicio_id','#'],['servicio','Servicio'],['duracion_min','Min','num'],['precio','Precio','num'],['activo','Activo'],
+          ['agendadas','Agendadas','num'],['canceladas','Canceladas','num'],['ingreso_estimado','Ingreso est.','num']] },
+  agenda: { url:'/api/admin/agenda', soloLectura:true,
+    cols:[['cita_id','#'],['dia','Día'],['fecha','Fecha'],['hora','Hora'],['minutos','Min','num'],['servicio','Servicio'],['atiende','Atiende'],['cliente','Cliente'],['estado','Estado']] },
+};
+
+function aviso(ok, texto, detalle) {
+  const m = $('#msg'); m.className = 'msg ' + (ok ? 'ok' : 'bad');
+  m.innerHTML = esc(texto) + (detalle ? `<small>SQLite: ${esc(detalle)}</small>` : '');
+}
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers:{ 'X-Admin-Key':key, 'Content-Type':'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  let data = null; try { data = await r.json(); } catch {}
+  if (!r.ok) {
+    const d = data && data.detail;
+    if (Array.isArray(d)) throw { mensaje: 'Dato con tipo inválido: ' + d.map(x => x.loc.slice(-1)[0]).join(', ') + '.' };
+    throw typeof d === 'object' && d ? d : { mensaje: d || ('Error ' + r.status) };
+  }
+  return data;
+}
+function formHTML(d) {
+  if (d.soloLectura) return '';
+  const e = editando;
+  const val = c => e ? (c === 'nombre' && cur === 'servicios' ? e.servicio : e[c]) : (c === 'activo' ? 1 : '');
+  return `<form id="f"><div class="formtit">${e ? `Editar ${d.titulo} #${e[d.id]}` : `Nuevo ${d.titulo}`}</div>` +
+    d.campos.map(([c, l, t, size]) => t === 'check'
+      ? `<label class="chk"><input type="checkbox" name="${c}" ${val(c) ? 'checked' : ''}> ${l}</label>`
+      : `<label>${l}<input name="${c}" type="${t === 'number' ? 'text' : t}" size="${size}" value="${esc(val(c))}"></label>`).join('') +
+    `<button class="pri" type="submit">${e ? 'Guardar cambios' : 'Registrar'}</button>` +
+    (e ? '<button type="button" id="cancelar">Cancelar</button>' : '') + '</form>';
+}
+async function cargar(t) {
+  cur = t ?? cur; const d = DEF[cur];
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === cur));
+  let rows;
+  try { rows = await api('GET', d.url); } catch (e) { aviso(false, e.mensaje); return; }
+  const head = '<tr>' + d.cols.map(([, l, k]) => `<th class="${k || ''}">${l}</th>`).join('') + (d.soloLectura ? '' : '<th></th>') + '</tr>';
+  const body = rows.map(r => `<tr class="${r[d.id] === resaltar ? 'nuevo' : ''}">` + d.cols.map(([c, , k]) =>
+      `<td class="${k || ''}">${c === 'estado' ? `<span class="pill ${esc(r[c])}">${esc(r[c])}</span>` : c === 'activo' ? (r[c] ? 'sí' : 'no') : esc(r[c])}</td>`).join('') +
+    (d.soloLectura ? '' : `<td style="white-space:nowrap"><button class="sm" data-ed="${r[d.id]}">Editar</button> <button class="sm del" data-del="${r[d.id]}">Eliminar</button></td>`) + '</tr>').join('');
+  $('#panel').innerHTML = formHTML(d) + `<div class="scroll"><table>${head}${body || `<tr><td colspan="${d.cols.length + 1}">Sin registros</td></tr>`}</table></div>`;
+  resaltar = null;
+  const f = $('#f');
+  if (f) f.onsubmit = guardar;
+  const c = $('#cancelar'); if (c) c.onclick = () => { editando = null; cargar(); };
+  document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { editando = rows.find(r => r[d.id] == b.dataset.ed); cargar(); });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => borrar(b, rows.find(r => r[d.id] == b.dataset.del)));
+}
+async function guardar(ev) {
+  ev.preventDefault(); const d = DEF[cur]; const fd = new FormData(ev.target); const body = {};
+  d.campos.forEach(([c, , t]) => {
+    if (t === 'check') body[c] = fd.get(c) === 'on';
+    else { const v = (fd.get(c) || '').trim(); body[c] = t === 'number' ? (v === '' ? null : Number(v)) : v; }
+  });
+  if (cur === 'servicios' && body.duracion_min !== null && !Number.isInteger(body.duracion_min)) { aviso(false, 'La duración debe ser un número entero de minutos.'); return; }
+  try {
+    const r = editando ? await api('PUT', `${d.url}/${editando[d.id]}`, body) : await api('POST', d.url, body);
+    aviso(true, `${editando ? 'Cambios guardados en' : 'Registrado'} ${d.titulo} #${r[d.id]}.`);
+    resaltar = r[d.id]; editando = null; cargar();
+  } catch (e) { aviso(false, e.mensaje, e.sqlite); }
+}
+async function borrar(b, r) {
+  const d = DEF[cur];
+  if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = '¿Seguro?'; setTimeout(() => { b.classList.remove('arm'); b.textContent = 'Eliminar'; }, 4000); return; }
+  try { await api('DELETE', `${d.url}/${r[d.id]}`); aviso(true, `Eliminado ${d.titulo} #${r[d.id]} (${r.nombre || r.servicio}).`); editando = null; cargar(); }
+  catch (e) { aviso(false, e.mensaje, e.sqlite); cargar(); }
+}
+async function entrar() {
+  key = $('#key').value || key;
+  try { await api('GET', DEF.clientes.url); } catch (e) { aviso(false, e.mensaje); return; }
+  sessionStorage.setItem('sf_key', key); $('#login').hidden = true; $('#tabs').hidden = false; $('#msg').className = 'msg'; cargar('clientes');
+}
+$('#go').onclick = entrar; $('#key').onkeydown = e => { if (e.key === 'Enter') entrar(); };
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { editando = null; $('#msg').className = 'msg'; cargar(b.dataset.t); });
+if (key) entrar();
+</script>
+</body>
+</html>

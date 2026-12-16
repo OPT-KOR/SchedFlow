@@ -24,12 +24,13 @@
   button.rec { background:#b42318; color:#fff; }
   .chips { display:flex; gap:6px; flex-wrap:wrap; padding-bottom:6px; }
   .chips button { min-height:34px; font-size:.85rem; padding:0 12px; }
+  .hr { display:flex; gap:14px; align-items:baseline; } #volver { color:var(--brand); font-size:.85rem; text-decoration:none; }
   label.sw { font-size:.8rem; color:var(--muted); display:flex; align-items:center; gap:6px; }
 </style>
 </head>
 <body>
 <main>
-  <header><h1 id="titulo">SchedFlow</h1><small id="estado">…</small></header>
+  <header><h1 id="titulo">SchedFlow</h1><span class="hr"><a id="volver" href="/voz" title="Volver a la pantalla de voz">← Volver a Jarvis</a><small id="estado">…</small></span></header>
   <div id="log" aria-live="polite"></div>
   <div class="chips" id="chips"></div>
   <form id="f">

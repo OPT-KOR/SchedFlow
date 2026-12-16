@@ -17,6 +17,7 @@ from pathlib import Path
 
 from ..agent import Agent
 from .loop import VoiceSession
+from .stt import normalize_spoken
 from .wake import WakeWord, _plain
 
 MODES = ("despertar", "conversacion", "interrupcion")
@@ -71,6 +72,7 @@ class VoiceService:
         self._sessions: dict[str, VoiceSession] = {}
         self._tts: dict[str, object] = {}
         self._lock = threading.Lock()
+        self._tts_lock = threading.Lock()          # una síntesis a la vez (la sesión de onnxruntime es compartida)
 
     # ------------------------------------------------------------------ escuchar
     def _session(self, sid: str) -> VoiceSession:
@@ -78,11 +80,20 @@ class VoiceService:
             self._sessions[sid] = VoiceSession(self.agent, None, None, sesion=sid)
         return self._sessions[sid]
 
-    def transcribe(self, wav: bytes) -> str:
-        return self.stt.transcribe(wav_to_float(wav), extra_prompt=self.wake.whisper_prompt())
+    def sync_estado(self, sid: str, estado: str | None) -> None:
+        """Un mensaje ESCRITO (p. ej. el correo) avanzó la conversación: la sesión de voz debe saberlo, o el siguiente
+        audio se interpretaría como si aún se pidiera el correo."""
+        if sid in self._sessions:
+            self._sessions[sid].estado = estado or "INICIO"
+
+    def transcribe(self, wav: bytes, estado: str = "INICIO") -> str:
+        extra = self.wake.whisper_prompt()
+        if estado == "CONFIRMACION":       # lo esperable es un «sí»/«no»: sin pista, un «sí» corto sale «See ya.»/«Sir.»
+            extra += " ¿Lo confirmo? Sí, confírmalo. No, déjalo así."
+        return self.stt.transcribe(wav_to_float(wav), extra_prompt=extra)
 
     def listen(self, sid: str, wav: bytes, mode: str = "despertar", speaking: str = "") -> dict:
-        heard = self.transcribe(wav)
+        heard = self.transcribe(wav, self._session(sid).estado)
         return self.handle_heard(sid, heard, mode, speaking)
 
     def handle_heard(self, sid: str, heard: str, mode: str = "despertar", speaking: str = "") -> dict:
@@ -97,52 +108,89 @@ class VoiceService:
                 pass
         return out
 
-    def _handle_heard(self, sid: str, heard: str, mode: str = "despertar", speaking: str = "") -> dict:
-        vs = self._session(sid)
+    def _route(self, vs: VoiceSession, heard: str, mode: str, speaking: str) -> tuple[dict, str | None]:
+        """Reglas del nombre/eco: (respuesta base, lo que hay que mandar al agente o None si no se le manda nada)."""
         if mode not in MODES:
             mode = "despertar"
         if mode == "despertar" and vs.estado != "INICIO":   # hay un flujo abierto: no exigir el nombre
             mode = "conversacion"
         out = {"oido": heard, "modo": mode, "activado": False, "ignorado": False, "respuesta": None,
-               "estado": vs.estado, "correo": None, "terminar": False, "accion": None}
+               "estado": vs.estado, "correo": None, "terminar": False, "accion": None, "animacion": None}
         if not heard.strip():
-            return {**out, "ignorado": True, "motivo": "silencio"}
+            return {**out, "ignorado": True, "motivo": "silencio"}, None
         w = self.wake.detect(heard)
         if mode == "interrupcion":
             if is_echo(heard, speaking):          # aunque traiga el nombre: es el asistente oyéndose a sí mismo
-                return {**out, "ignorado": True, "motivo": "eco"}
+                return {**out, "ignorado": True, "motivo": "eco"}, None
             if not w.found:
-                return {**out, "ignorado": True, "motivo": "sin_nombre"}
+                return {**out, "ignorado": True, "motivo": "sin_nombre"}, None
         elif mode == "despertar" and not w.found:
-            return {**out, "ignorado": True, "motivo": "sin_nombre"}
+            return {**out, "ignorado": True, "motivo": "sin_nombre"}, None
         out["activado"] = w.found
         request = w.rest if w.found else heard
         if not request.strip():
-            return {**out, "respuesta": "¿Sí? Dime."}
+            return {**out, "respuesta": "¿Sí? Dime."}, None
+        return out, request
+
+    def anticipar(self, sid: str, heard: str, mode: str = "despertar", speaking: str = "") -> str | None:
+        """La animación que saldrá si esto confirma una acción pendiente (ver Agent.anticipar). No ejecuta nada."""
+        _, request = self._route(self._session(sid), heard, mode, speaking)
+        return self.agent.anticipar(sid, normalize_spoken(request)) if request else None
+
+    def _handle_heard(self, sid: str, heard: str, mode: str = "despertar", speaking: str = "") -> dict:
+        vs = self._session(sid)
+        out, request = self._route(vs, heard, mode, speaking)
+        if request is None:
+            return out
         with self._lock:
             text, done = vs.turn_text(request)
         return {**out, "respuesta": text, "estado": vs.estado, "correo": vs._last_email, "terminar": done,
-                "accion": vs.last_accion}
+                "accion": vs.last_accion, "animacion": vs.last_animacion}
 
     # ------------------------------------------------------------------ hablar
+    KOKORO_VOICES = ("em_alex", "ef_dora", "em_santa")     # voces en español de Kokoro v1.0
+
+    def kokoro_installed(self) -> bool:
+        d = self.voices_dir / "kokoro"
+        if not ((d / "kokoro-v1.0.onnx").exists() and (d / "voices-v1.0.bin").exists()):
+            return False
+        import importlib.util
+        return importlib.util.find_spec("kokoro_onnx") is not None
+
     def installed_voices(self) -> list[str]:
-        return sorted(p.stem for p in self.voices_dir.glob("*.onnx") if p.with_suffix(".onnx.json").exists())
+        """Kokoro primero (si está su modelo en voices/kokoro/), luego las voces de Piper."""
+        kokoro = [f"kokoro-{v}" for v in self.KOKORO_VOICES] if self.kokoro_installed() else []
+        return kokoro + sorted(p.stem for p in self.voices_dir.glob("*.onnx") if p.with_suffix(".onnx.json").exists())
 
     def _tts_for(self, voice: str | None):
         voice = voice or self.voice or (self.installed_voices() or [None])[0]
         if voice is None:
-            raise RuntimeError("No hay voces de Piper instaladas en voices/")
+            raise RuntimeError("No hay voces instaladas en voices/ (Piper o Kokoro)")
         if voice not in self._tts:
-            from .tts import PiperTTS
             self._tts.clear()                        # una sola voz cargada a la vez (cada una pesa ~100 MB + sesión)
-            self._tts[voice] = PiperTTS(str(self.voices_dir / f"{voice}.onnx"))
+            if voice.startswith("kokoro-"):
+                from .tts import KokoroTTS
+                self._tts[voice] = KokoroTTS(str(self.voices_dir / "kokoro"), voice.removeprefix("kokoro-"))
+            else:
+                from .tts import PiperTTS
+                self._tts[voice] = PiperTTS(str(self.voices_dir / f"{voice}.onnx"))
         return self._tts[voice]
 
-    def speak_wav(self, text: str, voice: str | None = None, speed: float = 1.0) -> bytes:
-        tts = self._tts_for(voice)
-        tts.length_scale = 1 / max(0.5, min(2.0, speed))
-        audio, sr = tts.synthesize(text)
+    def speak_wav(self, text: str, voice: str | None = None, speed: float = 1.0, limpio: bool = False) -> bytes:
+        """`limpio=True`: `text` es una de las frases que dio `frases()` (ya normalizada; no se vuelve a procesar)."""
+        with self._tts_lock:
+            tts = self._tts_for(voice)
+            tts.length_scale = 1 / max(0.5, min(2.0, speed))
+            audio, sr = tts.synthesize(text, limpio=limpio)
         return float_to_wav(audio, sr)
+
+    @staticmethod
+    def frases(text: str) -> list[str]:
+        """Respuesta de pantalla → frases ya listas para decir, para hablar «en streaming»: la app pide el audio de la
+        primera (corta, se sintetiza enseguida) y empieza a sonar mientras se generan las demás."""
+        from .habla import frases
+        from .tts import clean_for_speech
+        return frases(clean_for_speech(text), primera=90, resto=220)
 
     # ------------------------------------------------------------------ catálogo de voces
     def catalog(self, prefix: str = "es_") -> list[dict]:

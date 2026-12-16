@@ -56,6 +56,15 @@ def _slot_dict(s) -> dict:
     return {"recurso_id": s.recurso_id, "recurso": s.recurso, "fecha": s.fecha, "hora": s.hora}
 
 
+def _dur(v) -> int | None:
+    """Duración pedida en minutos: de 5 min a 12 h (o None = la típica del servicio)."""
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, int) or not 5 <= v <= 720:
+        raise ArgError("duracion_min:invalida")
+    return v
+
+
 def _cita_dict(c: dict) -> dict:
     keys = ("id", "servicio", "recurso", "cliente", "fecha", "hora", "cuando", "estado", "sync_estado")
     return {k: c[k] for k in keys} | {"notas": c.get("notas")}
@@ -169,7 +178,8 @@ class ToolRunner:
             raise ArgError("notas:invalidas")
         c = self.bk.crear_cita(nombre, int(a["servicio_id"]), _d(a["fecha"]), _t(a["hora"]),
                                _opt(validate_email, a.get("correo"), "correo"),
-                               _opt(validate_phone, a.get("telefono"), "telefono"), a.get("recurso_id"), notas or None)
+                               _opt(validate_phone, a.get("telefono"), "telefono"), a.get("recurso_id"), notas or None,
+                               duracion_min=_dur(a.get("duracion_min")))
         return {"ok": True, "cita": _cita_dict(c), "calendar_ok": c.get("calendar_ok", True)}
 
     def crear_cita_recurrente(self, a: dict) -> dict:
@@ -181,7 +191,8 @@ class ToolRunner:
         r = self.bk.crear_cita_recurrente(nombre, int(a["servicio_id"]), fechas, _t(a["hora"]),
                                           _opt(validate_email, a.get("correo"), "correo"),
                                           _opt(validate_phone, a.get("telefono"), "telefono"),
-                                          a.get("recurso_id"), a.get("regla"))
+                                          a.get("recurso_id"), a.get("regla"),
+                                          duracion_min=_dur(a.get("duracion_min")))
         return {"ok": bool(r["creadas"]), "serie_id": r["serie_id"], "creadas": [_cita_dict(c) for c in r["creadas"]],
                 "omitidas": r["omitidas"], **({} if r["creadas"] else {"error": "horario_no_disponible"})}
 

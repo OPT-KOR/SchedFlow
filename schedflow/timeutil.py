@@ -33,6 +33,15 @@ def fmt_date(d: date) -> str:
     return f"{WEEKDAY_NAMES[d.weekday()]} {d.day} de {MONTH_NAMES[d.month - 1]}"
 
 
+def fmt_duracion(minutos: int) -> str:
+    """30 → «30 minutos» · 60 → «1 hora» · 90 → «1 hora y media» · 135 → «2 horas y 15 minutos»."""
+    h, m = divmod(int(minutos), 60)
+    if not h:
+        return f"{m} minutos"
+    txt = f"{h} hora{'s' if h > 1 else ''}"
+    return txt + (" y media" if m == 30 else f" y {m} minutos" if m else "")
+
+
 def fmt_hhmm(hhmm: str) -> str:
     h, m = (int(x) for x in hhmm.split(":"))
     return f"{h % 12 or 12}:{m:02d} {'am' if h < 12 else 'pm'}"

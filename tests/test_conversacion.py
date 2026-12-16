@@ -181,10 +181,10 @@ def test_owner_availability_lists_what_is_booked_today_and_tomorrow():
 def test_availability_defaults_to_today_and_tomorrow():
     app = mk()
     r = talk(app, "¿qué disponibilidad hay?")
-    assert "Horarios libres de Corte" in r.text and "miércoles 14" in r.text and "jueves 15" in r.text
+    assert r.text.startswith("Hoy tienes libre de") and "\nMañana tienes libre de" in r.text
     assert "Si es para otra cosa" in r.text and "barba" in r.text
     r = talk(app, "¿hay lugar el viernes para barba?")
-    assert "Barba" in r.text and "viernes 16" in r.text and "jueves 15" not in r.text
+    assert r.text.startswith("Para barba, el viernes 16") and "jueves 15" not in r.text
 
 
 def test_list_all_tasks_and_by_day():
@@ -214,6 +214,8 @@ def test_greeting_while_asking_title_is_not_a_task():
     r = talk(app, "sí")
     assert r.estado == "PEDIR_TITULO" and not app.tasks.listar(True)
     r = talk(app, "comprar pan")
+    assert r.estado == "PEDIR_VENCE"
+    r = talk(app, "no")                                     # «¿para cuándo?» → «no» = sin fecha, no cancela
     assert app.tasks.listar(True)[0]["titulo"] == "comprar pan"
 
 
@@ -227,7 +229,7 @@ def test_no_while_asking_a_slot_aborts_without_saving():
 def test_capability_question_does_not_open_a_task():
     app = mk()
     r = talk(app, "¿puedes agendar tareas con fecha?")
-    assert r.flujo is None and "recuérdame" in r.text and not app.tasks.listar(True)
+    assert r.flujo is None and "Dime qué anoto" in r.text and not app.tasks.listar(True)
 
 
 def test_title_without_content_is_rejected():
@@ -242,3 +244,53 @@ def test_greeting_while_asking_email_reprompts():
     talk(app, "quiero un corte con Ana el jueves a las 10 de la mañana")
     r = talk(app, "hola")
     assert r.estado == "PEDIR_CORREO" and "correo" in r.text
+
+
+def test_tarea_sin_fecha_pregunta_el_vencimiento():
+    app = mk()
+    r = talk(app, "anota comprar el regalo de mi mamá")
+    assert r.estado == "PEDIR_VENCE" and "¿Para cuándo es?" in r.text and not app.tasks.listar(True)
+    r = talk(app, "para el viernes")
+    t = app.tasks.listar(True)[-1]
+    assert t["titulo"] == "comprar el regalo de mi mamá" and t["vence"] is not None
+
+
+def test_tarea_con_fecha_no_pregunta():
+    app = mk()
+    talk(app, "anota entregar el reporte el viernes")
+    assert app.tasks.listar(True)[-1]["vence"] is not None
+
+
+# ---------------------------------------------------------------- vistos al probar el tablero en vivo
+from schedflow.agent import TITLE_CMD_RE  # noqa: E402
+from test_voice_api_mcp_eval import mk  # noqa: E402
+
+
+def test_sesion_nueva_del_dueno_reusa_su_contacto():
+    app = mk()
+    st = app.agent._load("app-vieja")
+    st["mem"].update(nombre="Haziel", correo="dueno@ejemplo.com")
+    app.agent._save(st)
+    r = app.agent.handle("app-nueva", "agenda un corte mañana a las 11")
+    assert r.estado not in ("PEDIR_CORREO", "PEDIR_NOMBRE", "PEDIR_TELEFONO"), r.text
+    assert app.agent._load("app-nueva")["mem"]["correo"] == "dueno@ejemplo.com"
+    # un cliente (sesión web) no hereda el contacto del dueño
+    assert app.agent._contacto_dueno("app-nueva") and not app.agent._load("web-1")["mem"]
+
+
+def test_cancelala_no_es_un_nombre():
+    assert not mk().agent._looks_like_name("cancélala")
+
+
+def test_anota_la_tarea_no_va_en_el_titulo():
+    assert TITLE_CMD_RE.sub("", "anota la tarea preparar las diapositivas") == "preparar las diapositivas"
+    assert TITLE_CMD_RE.sub("", "anota la lista de compras") == "la lista de compras"
+
+
+def test_anota_la_tarea_con_fecha_no_va_en_el_titulo():
+    for msg, titulo in [("anota la tarea ensayar la demo para el viernes", "ensayar la demo"),
+                        ("anota tarea lavar el coche para el lunes", "lavar el coche"),
+                        ("anota la lista de compras para mañana", "la lista de compras")]:
+        app = mk()
+        app.agent.handle("t", msg)
+        assert app.tasks.listar(True)[0]["titulo"] == titulo

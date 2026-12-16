@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
+from .funciones import registrar as registrar_funciones
+
 SCHEMA = Path(__file__).with_name("schema.sql")
 
 
@@ -17,6 +19,7 @@ class Database:
         self.conn.row_factory = sqlite3.Row
         self.lock = threading.RLock()
         self.conn.execute("PRAGMA foreign_keys = ON")
+        registrar_funciones(self.conn)          # UDF: hora_local(), dia_semana()
         if path != ":memory:":
             self.conn.execute("PRAGMA journal_mode = WAL")
         self.conn.executescript(SCHEMA.read_text(encoding="utf-8"))

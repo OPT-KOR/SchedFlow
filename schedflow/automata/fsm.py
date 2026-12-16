@@ -114,14 +114,16 @@ def build_flows(client_fields: tuple[str, ...] = ("nombre", "correo"), motivo: b
     """`motivo`: agenda genérica («Cita», «Reunión»…): además del servicio se pide de qué es («con el dentista»)."""
     cf = tuple(client_fields)
     specs = [
-        FlowSpec("agendar", ("servicio",) + (("motivo",) if motivo else ()) + ("fecha", "hora") + cf,
+        # agenda genérica: también cuánto dura, para apartar de la hora de inicio a la de fin (Google o local)
+        FlowSpec("agendar", ("servicio",) + (("motivo",) if motivo else ()) + ("fecha", "hora")
+                 + (("duracion",) if motivo else ()) + cf,
                  ("recurso", "recurrencia"), True, "crear_cita", None, True),
         FlowSpec("reprogramar", ("identificador", "cita_id", "fecha", "hora"), (),
                  True, "reprogramar_cita", "listar_citas", True),
         FlowSpec("cancelar", ("identificador", "cita_id"), (), True, "cancelar_cita", "listar_citas"),
         FlowSpec("consultar_citas", ("identificador",), (), False, None, "listar_citas"),
         FlowSpec("consultar_disp", ("servicio", "fecha"), ("hora",), False, None, "consultar_disponibilidad"),
-        FlowSpec("tarea", ("titulo",), ("fecha",), False, "crear_tarea"),
+        FlowSpec("tarea", ("titulo", "vence"), ("fecha",), False, "crear_tarea"),   # vence = fecha o «sin fecha»
         FlowSpec("borrar_tarea", ("tarea_ids",), (), True, "eliminar_tarea", "listar_tareas"),
         # «mueve la tarea 3 al domingo», «cámbiale el nombre a la del pan»: bajo impacto, se ejecuta y se informa
         FlowSpec("editar_tarea", ("tarea_ids", "cambio"), (), False, "editar_tarea", "listar_tareas"),

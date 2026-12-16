@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estados de SchedFlow</title>
+<style>
+:root{--bg:#fafaf9;--fg:#1c1917;--muted:#57534e;--line:#d6d3d1;--card:#fff;--acc:#0f766e;--ok:#15803d;--err:#b91c1c}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1c1917;--fg:#f5f5f4;--muted:#a8a29e;--line:#44403c;--card:#292524;--acc:#2dd4bf;--ok:#4ade80;--err:#f87171}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:24px 16px}
+h1{margin:0 0 4px} h2{margin-top:32px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.sub{color:var(--muted);margin:0 0 16px}
+.stats{display:flex;gap:12px;flex-wrap:wrap} .stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+.stat b{font-size:22px;display:block}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit;font-size:13px}
+.tab.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.diag{display:none;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;overflow-x:auto} .diag.on{display:block}
+table{border-collapse:collapse;width:100%;font-size:13px} th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+.scroll{max-height:480px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.wide{overflow-x:auto}
+input{width:100%;box-sizing:border-box;font:14px ui-monospace,monospace;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+#res{font:13px ui-monospace,monospace;white-space:pre-wrap;margin-top:8px} .ok{color:var(--ok)} .err{color:var(--err)}
+.ej{font:12px ui-monospace,monospace;cursor:pointer;color:var(--acc);margin-right:10px;text-decoration:underline}
+</style></head><body><main>
+<h1>Estados de SchedFlow</h1>
+<p class="sub">AFD del lenguaje de instrucciones SFL, generado desde la gramática en <code>schedflow/automata/sfl.py</code>
+(<code>python -m schedflow.automata.sfl_html</code>). El LLM propone una línea SFL; este autómata la acepta o la rechaza.
+<b><a href="grafo_sfl.html">→ Grafo completo interactivo</a></b> (animar instrucciones y elegir el camino).</p>
+<div class="stats"><div class="stat"><b>47</b>estados</div><div class="stat"><b>65</b>transiciones</div>
+<div class="stat"><b>29</b>símbolos</div><div class="stat"><b>23</b>de aceptación</div></div>
+
+<h2>Probar una instrucción</h2>
+<input id="in" value='AGENDAR CITA SERVICIO "Reunión" FECHA 2026-11-27 HORA 16:00' spellcheck="false">
+<div style="margin-top:6px">
+<span class="ej">CANCELAR CITA FECHA 2026-11-24</span><span class="ej">CANCELAR CITA FECHA</span>
+<span class="ej">AGENDAR CITA HORA 16:00 FECHA 2026-11-27</span><span class="ej">BORRAR TODO</span><span class="ej">RECHAZAR NO_PERMITIDO</span></div>
+<div id="res"></div>
+
+<h2>Diagrama por comando</h2>
+<div class="tabs"><button class="tab" data-i="0">CONSULTAR DISPONIBILIDAD</button><button class="tab" data-i="1">CONSULTAR CITAS</button><button class="tab" data-i="2">LISTAR SERVICIOS</button><button class="tab" data-i="3">LISTAR TAREAS</button><button class="tab" data-i="4">AGENDAR CITA</button><button class="tab" data-i="5">REPROGRAMAR CITA</button><button class="tab" data-i="6">CANCELAR CITA</button><button class="tab" data-i="7">CREAR TAREA</button><button class="tab" data-i="8">ACLARAR</button><button class="tab" data-i="9">RECHAZAR</button></div><div class="diag" data-i="0"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q1: CONSULTAR
+    q1 --&gt; q2: DISPONIBILIDAD
+    q2 --&gt; q6: SERVICIO
+    q2 --&gt; q7: FECHA
+    q2 --&gt; q8: FRANJA
+    q3 --&gt; q7: FECHA
+    q3 --&gt; q8: FRANJA
+    q4 --&gt; q8: FRANJA
+    q6 --&gt; q3: &lt;cadena&gt;
+    q7 --&gt; q4: &lt;fecha&gt;
+    q8 --&gt; q5: MANANA | NOCHE | TARDE
+    q2 --&gt; [*]
+    q3 --&gt; [*]
+    q4 --&gt; [*]
+    q5 --&gt; [*]</pre></div><div class="diag" data-i="1"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q1: CONSULTAR
+    q1 --&gt; q9: CITAS
+    q9 --&gt; q11: FECHA
+    q11 --&gt; q10: &lt;fecha&gt;
+    q9 --&gt; [*]
+    q10 --&gt; [*]</pre></div><div class="diag" data-i="2"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q12: LISTAR
+    q12 --&gt; q13: SERVICIOS
+    q13 --&gt; [*]</pre></div><div class="diag" data-i="3"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q12: LISTAR
+    q12 --&gt; q14: TAREAS
+    q14 --&gt; [*]</pre></div><div class="diag" data-i="4"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q15: AGENDAR
+    q15 --&gt; q16: CITA
+    q16 --&gt; q21: SERVICIO
+    q16 --&gt; q22: FECHA
+    q16 --&gt; q23: HORA
+    q16 --&gt; q24: FRANJA
+    q17 --&gt; q22: FECHA
+    q17 --&gt; q23: HORA
+    q17 --&gt; q24: FRANJA
+    q18 --&gt; q23: HORA
+    q18 --&gt; q24: FRANJA
+    q19 --&gt; q24: FRANJA
+    q21 --&gt; q17: &lt;cadena&gt;
+    q22 --&gt; q18: &lt;fecha&gt;
+    q23 --&gt; q19: &lt;hora&gt;
+    q24 --&gt; q20: MANANA | NOCHE | TARDE
+    q16 --&gt; [*]
+    q17 --&gt; [*]
+    q18 --&gt; [*]
+    q19 --&gt; [*]
+    q20 --&gt; [*]</pre></div><div class="diag" data-i="5"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q25: REPROGRAMAR
+    q25 --&gt; q26: CITA
+    q26 --&gt; q30: ORIGEN
+    q26 --&gt; q31: FECHA
+    q26 --&gt; q32: HORA
+    q27 --&gt; q31: FECHA
+    q27 --&gt; q32: HORA
+    q28 --&gt; q32: HORA
+    q30 --&gt; q27: &lt;fecha&gt;
+    q31 --&gt; q28: &lt;fecha&gt;
+    q32 --&gt; q29: &lt;hora&gt;
+    q26 --&gt; [*]
+    q27 --&gt; [*]
+    q28 --&gt; [*]
+    q29 --&gt; [*]</pre></div><div class="diag" data-i="6"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q33: CANCELAR
+    q33 --&gt; q34: CITA
+    q34 --&gt; q36: FECHA
+    q36 --&gt; q35: &lt;fecha&gt;
+    q34 --&gt; [*]
+    q35 --&gt; [*]</pre></div><div class="diag" data-i="7"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q37: CREAR
+    q37 --&gt; q38: TAREA
+    q38 --&gt; q41: TITULO
+    q39 --&gt; q42: FECHA
+    q41 --&gt; q39: &lt;cadena&gt;
+    q42 --&gt; q40: &lt;fecha&gt;
+    q39 --&gt; [*]
+    q40 --&gt; [*]</pre></div><div class="diag" data-i="8"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q43: ACLARAR
+    q43 --&gt; q44: ACCION | FECHA | SERVICIO
+    q44 --&gt; [*]</pre></div><div class="diag" data-i="9"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; q0
+    q0 --&gt; q45: RECHAZAR
+    q45 --&gt; q46: FUERA_DE_ALCANCE | NO_PERMITIDO
+    q46 --&gt; [*]</pre></div>
+
+<h2>Comandos</h2>
+<div class="wide"><table><tr><th>Comando</th><th>Parámetros (orden fijo)</th><th>Tipo</th><th>Herramienta</th><th>Pide «sí»</th></tr><tr><td><code>CONSULTAR DISPONIBILIDAD</code></td><td>[SERVICIO &lt;cadena&gt;] [FECHA &lt;fecha&gt;] [FRANJA MANANA|TARDE|NOCHE]</td><td>lectura</td><td>consultar_disponibilidad</td><td>no</td></tr><tr><td><code>CONSULTAR CITAS</code></td><td>[FECHA &lt;fecha&gt;]</td><td>lectura</td><td>listar_citas</td><td>no</td></tr><tr><td><code>LISTAR SERVICIOS</code></td><td></td><td>lectura</td><td>listar_servicios</td><td>no</td></tr><tr><td><code>LISTAR TAREAS</code></td><td></td><td>lectura</td><td>listar_tareas</td><td>no</td></tr><tr><td><code>AGENDAR CITA</code></td><td>[SERVICIO &lt;cadena&gt;] [FECHA &lt;fecha&gt;] [HORA &lt;hora&gt;] [FRANJA MANANA|TARDE|NOCHE]</td><td>escritura</td><td>crear_cita</td><td>sí</td></tr><tr><td><code>REPROGRAMAR CITA</code></td><td>[ORIGEN &lt;fecha&gt;] [FECHA &lt;fecha&gt;] [HORA &lt;hora&gt;]</td><td>escritura</td><td>reprogramar_cita</td><td>sí</td></tr><tr><td><code>CANCELAR CITA</code></td><td>[FECHA &lt;fecha&gt;]</td><td>escritura</td><td>cancelar_cita</td><td>sí</td></tr><tr><td><code>CREAR TAREA</code></td><td>TITULO &lt;cadena&gt; [FECHA &lt;fecha&gt;]</td><td>escritura</td><td>crear_tarea</td><td>no</td></tr><tr><td><code>ACLARAR</code></td><td> ACCION|SERVICIO|FECHA</td><td>control</td><td>—</td><td>no</td></tr><tr><td><code>RECHAZAR</code></td><td> FUERA_DE_ALCANCE|NO_PERMITIDO</td><td>control</td><td>—</td><td>no</td></tr></table></div>
+
+<h2>Tabla de transiciones δ</h2>
+<p class="sub">✓ = el destino es estado de aceptación. Cualquier par (estado, símbolo) que no aparezca es error de sintaxis.</p>
+<div class="scroll"><table><tr><th>Estado</th><th>Significado</th><th>Símbolo</th><th>Destino</th></tr><tr><td>q0</td><td>inicio</td><td><code>ACLARAR</code></td><td>q43</td></tr><tr><td>q0</td><td>inicio</td><td><code>AGENDAR</code></td><td>q15</td></tr><tr><td>q0</td><td>inicio</td><td><code>CANCELAR</code></td><td>q33</td></tr><tr><td>q0</td><td>inicio</td><td><code>CONSULTAR</code></td><td>q1</td></tr><tr><td>q0</td><td>inicio</td><td><code>CREAR</code></td><td>q37</td></tr><tr><td>q0</td><td>inicio</td><td><code>LISTAR</code></td><td>q12</td></tr><tr><td>q0</td><td>inicio</td><td><code>RECHAZAR</code></td><td>q45</td></tr><tr><td>q0</td><td>inicio</td><td><code>REPROGRAMAR</code></td><td>q25</td></tr><tr><td>q1</td><td>CONSULTAR ·</td><td><code>CITAS</code></td><td>q9 ✓</td></tr><tr><td>q1</td><td>CONSULTAR ·</td><td><code>DISPONIBILIDAD</code></td><td>q2 ✓</td></tr><tr><td>q2</td><td>CONSULTAR DISPONIBILIDAD ·</td><td><code>FECHA</code></td><td>q7</td></tr><tr><td>q2</td><td>CONSULTAR DISPONIBILIDAD ·</td><td><code>FRANJA</code></td><td>q8</td></tr><tr><td>q2</td><td>CONSULTAR DISPONIBILIDAD ·</td><td><code>SERVICIO</code></td><td>q6</td></tr><tr><td>q3</td><td>CONSULTAR DISPONIBILIDAD · tras SERVICIO</td><td><code>FECHA</code></td><td>q7</td></tr><tr><td>q3</td><td>CONSULTAR DISPONIBILIDAD · tras SERVICIO</td><td><code>FRANJA</code></td><td>q8</td></tr><tr><td>q4</td><td>CONSULTAR DISPONIBILIDAD · tras FECHA</td><td><code>FRANJA</code></td><td>q8</td></tr><tr><td>q6</td><td>CONSULTAR DISPONIBILIDAD · SERVICIO → ?</td><td><code>&lt;cadena&gt;</code></td><td>q3 ✓</td></tr><tr><td>q7</td><td>CONSULTAR DISPONIBILIDAD · FECHA → ?</td><td><code>&lt;fecha&gt;</code></td><td>q4 ✓</td></tr><tr><td>q8</td><td>CONSULTAR DISPONIBILIDAD · FRANJA → ?</td><td><code>MANANA</code></td><td>q5 ✓</td></tr><tr><td>q8</td><td>CONSULTAR DISPONIBILIDAD · FRANJA → ?</td><td><code>NOCHE</code></td><td>q5 ✓</td></tr><tr><td>q8</td><td>CONSULTAR DISPONIBILIDAD · FRANJA → ?</td><td><code>TARDE</code></td><td>q5 ✓</td></tr><tr><td>q9</td><td>CONSULTAR CITAS ·</td><td><code>FECHA</code></td><td>q11</td></tr><tr><td>q11</td><td>CONSULTAR CITAS · FECHA → ?</td><td><code>&lt;fecha&gt;</code></td><td>q10 ✓</td></tr><tr><td>q12</td><td>LISTAR ·</td><td><code>SERVICIOS</code></td><td>q13 ✓</td></tr><tr><td>q12</td><td>LISTAR ·</td><td><code>TAREAS</code></td><td>q14 ✓</td></tr><tr><td>q15</td><td>AGENDAR ·</td><td><code>CITA</code></td><td>q16 ✓</td></tr><tr><td>q16</td><td>AGENDAR CITA ·</td><td><code>FECHA</code></td><td>q22</td></tr><tr><td>q16</td><td>AGENDAR CITA ·</td><td><code>FRANJA</code></td><td>q24</td></tr><tr><td>q16</td><td>AGENDAR CITA ·</td><td><code>HORA</code></td><td>q23</td></tr><tr><td>q16</td><td>AGENDAR CITA ·</td><td><code>SERVICIO</code></td><td>q21</td></tr><tr><td>q17</td><td>AGENDAR CITA · tras SERVICIO</td><td><code>FECHA</code></td><td>q22</td></tr><tr><td>q17</td><td>AGENDAR CITA · tras SERVICIO</td><td><code>FRANJA</code></td><td>q24</td></tr><tr><td>q17</td><td>AGENDAR CITA · tras SERVICIO</td><td><code>HORA</code></td><td>q23</td></tr><tr><td>q18</td><td>AGENDAR CITA · tras FECHA</td><td><code>FRANJA</code></td><td>q24</td></tr><tr><td>q18</td><td>AGENDAR CITA · tras FECHA</td><td><code>HORA</code></td><td>q23</td></tr><tr><td>q19</td><td>AGENDAR CITA · tras HORA</td><td><code>FRANJA</code></td><td>q24</td></tr><tr><td>q21</td><td>AGENDAR CITA · SERVICIO → ?</td><td><code>&lt;cadena&gt;</code></td><td>q17 ✓</td></tr><tr><td>q22</td><td>AGENDAR CITA · FECHA → ?</td><td><code>&lt;fecha&gt;</code></td><td>q18 ✓</td></tr><tr><td>q23</td><td>AGENDAR CITA · HORA → ?</td><td><code>&lt;hora&gt;</code></td><td>q19 ✓</td></tr><tr><td>q24</td><td>AGENDAR CITA · FRANJA → ?</td><td><code>MANANA</code></td><td>q20 ✓</td></tr><tr><td>q24</td><td>AGENDAR CITA · FRANJA → ?</td><td><code>NOCHE</code></td><td>q20 ✓</td></tr><tr><td>q24</td><td>AGENDAR CITA · FRANJA → ?</td><td><code>TARDE</code></td><td>q20 ✓</td></tr><tr><td>q25</td><td>REPROGRAMAR ·</td><td><code>CITA</code></td><td>q26 ✓</td></tr><tr><td>q26</td><td>REPROGRAMAR CITA ·</td><td><code>FECHA</code></td><td>q31</td></tr><tr><td>q26</td><td>REPROGRAMAR CITA ·</td><td><code>HORA</code></td><td>q32</td></tr><tr><td>q26</td><td>REPROGRAMAR CITA ·</td><td><code>ORIGEN</code></td><td>q30</td></tr><tr><td>q27</td><td>REPROGRAMAR CITA · tras ORIGEN</td><td><code>FECHA</code></td><td>q31</td></tr><tr><td>q27</td><td>REPROGRAMAR CITA · tras ORIGEN</td><td><code>HORA</code></td><td>q32</td></tr><tr><td>q28</td><td>REPROGRAMAR CITA · tras FECHA</td><td><code>HORA</code></td><td>q32</td></tr><tr><td>q30</td><td>REPROGRAMAR CITA · ORIGEN → ?</td><td><code>&lt;fecha&gt;</code></td><td>q27 ✓</td></tr><tr><td>q31</td><td>REPROGRAMAR CITA · FECHA → ?</td><td><code>&lt;fecha&gt;</code></td><td>q28 ✓</td></tr><tr><td>q32</td><td>REPROGRAMAR CITA · HORA → ?</td><td><code>&lt;hora&gt;</code></td><td>q29 ✓</td></tr><tr><td>q33</td><td>CANCELAR ·</td><td><code>CITA</code></td><td>q34 ✓</td></tr><tr><td>q34</td><td>CANCELAR CITA ·</td><td><code>FECHA</code></td><td>q36</td></tr><tr><td>q36</td><td>CANCELAR CITA · FECHA → ?</td><td><code>&lt;fecha&gt;</code></td><td>q35 ✓</td></tr><tr><td>q37</td><td>CREAR ·</td><td><code>TAREA</code></td><td>q38</td></tr><tr><td>q38</td><td>CREAR TAREA ·</td><td><code>TITULO</code></td><td>q41</td></tr><tr><td>q39</td><td>CREAR TAREA · tras TITULO</td><td><code>FECHA</code></td><td>q42</td></tr><tr><td>q41</td><td>CREAR TAREA · TITULO → ?</td><td><code>&lt;cadena&gt;</code></td><td>q39 ✓</td></tr><tr><td>q42</td><td>CREAR TAREA · FECHA → ?</td><td><code>&lt;fecha&gt;</code></td><td>q40 ✓</td></tr><tr><td>q43</td><td>ACLARAR ·</td><td><code>ACCION</code></td><td>q44 ✓</td></tr><tr><td>q43</td><td>ACLARAR ·</td><td><code>FECHA</code></td><td>q44 ✓</td></tr><tr><td>q43</td><td>ACLARAR ·</td><td><code>SERVICIO</code></td><td>q44 ✓</td></tr><tr><td>q45</td><td>RECHAZAR ·</td><td><code>FUERA_DE_ALCANCE</code></td><td>q46 ✓</td></tr><tr><td>q45</td><td>RECHAZAR ·</td><td><code>NO_PERMITIDO</code></td><td>q46 ✓</td></tr></table></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"
+ integrity="sha384-rA5d3VpzYM6TxwVBgu7Eh6HEnCMu8TxWN/58PWLhBYxbURpArger61EJilHqwmP+" crossorigin="anonymous"></script>
+<script>
+const D={"inicial": "q0", "aceptacion": {"q2": "CONSULTAR DISPONIBILIDAD", "q3": "CONSULTAR DISPONIBILIDAD", "q4": "CONSULTAR DISPONIBILIDAD", "q5": "CONSULTAR DISPONIBILIDAD", "q9": "CONSULTAR CITAS", "q10": "CONSULTAR CITAS", "q13": "LISTAR SERVICIOS", "q14": "LISTAR TAREAS", "q16": "AGENDAR CITA", "q17": "AGENDAR CITA", "q18": "AGENDAR CITA", "q19": "AGENDAR CITA", "q20": "AGENDAR CITA", "q26": "REPROGRAMAR CITA", "q27": "REPROGRAMAR CITA", "q28": "REPROGRAMAR CITA", "q29": "REPROGRAMAR CITA", "q34": "CANCELAR CITA", "q35": "CANCELAR CITA", "q39": "CREAR TAREA", "q40": "CREAR TAREA", "q44": "ACLARAR", "q46": "RECHAZAR"}, "delta": {"q0|CONSULTAR": "q1", "q1|DISPONIBILIDAD": "q2", "q2|SERVICIO": "q6", "q6|<cadena>": "q3", "q2|FECHA": "q7", "q7|<fecha>": "q4", "q2|FRANJA": "q8", "q8|MANANA": "q5", "q8|TARDE": "q5", "q8|NOCHE": "q5", "q3|FECHA": "q7", "q3|FRANJA": "q8", "q4|FRANJA": "q8", "q1|CITAS": "q9", "q9|FECHA": "q11", "q11|<fecha>": "q10", "q0|LISTAR": "q12", "q12|SERVICIOS": "q13", "q12|TAREAS": "q14", "q0|AGENDAR": "q15", "q15|CITA": "q16", "q16|SERVICIO": "q21", "q21|<cadena>": "q17", "q16|FECHA": "q22", "q22|<fecha>": "q18", "q16|HORA": "q23", "q23|<hora>": "q19", "q16|FRANJA": "q24", "q24|MANANA": "q20", "q24|TARDE": "q20", "q24|NOCHE": "q20", "q17|FECHA": "q22", "q17|HORA": "q23", "q17|FRANJA": "q24", "q18|HORA": "q23", "q18|FRANJA": "q24", "q19|FRANJA": "q24", "q0|REPROGRAMAR": "q25", "q25|CITA": "q26", "q26|ORIGEN": "q30", "q30|<fecha>": "q27", "q26|FECHA": "q31", "q31|<fecha>": "q28", "q26|HORA": "q32", "q32|<hora>": "q29", "q27|FECHA": "q31", "q27|HORA": "q32", "q28|HORA": "q32", "q0|CANCELAR": "q33", "q33|CITA": "q34", "q34|FECHA": "q36", "q36|<fecha>": "q35", "q0|CREAR": "q37", "q37|TAREA": "q38", "q38|TITULO": "q41", "q41|<cadena>": "q39", "q39|FECHA": "q42", "q42|<fecha>": "q40", "q0|ACLARAR": "q43", "q43|ACCION": "q44", "q43|SERVICIO": "q44", "q43|FECHA": "q44", "q0|RECHAZAR": "q45", "q45|FUERA_DE_ALCANCE": "q46", "q45|NO_PERMITIDO": "q46"}, "etiqueta": {"q0": "inicio", "q1": "CONSULTAR ·", "q2": "CONSULTAR DISPONIBILIDAD ·", "q3": "CONSULTAR DISPONIBILIDAD · tras SERVICIO", "q4": "CONSULTAR DISPONIBILIDAD · tras FECHA", "q5": "CONSULTAR DISPONIBILIDAD · tras FRANJA", "q6": "CONSULTAR DISPONIBILIDAD · SERVICIO → ?", "q7": "CONSULTAR DISPONIBILIDAD · FECHA → ?", "q8": "CONSULTAR DISPONIBILIDAD · FRANJA → ?", "q9": "CONSULTAR CITAS ·", "q10": "CONSULTAR CITAS · tras FECHA", "q11": "CONSULTAR CITAS · FECHA → ?", "q12": "LISTAR ·", "q13": "LISTAR SERVICIOS ·", "q14": "LISTAR TAREAS ·", "q15": "AGENDAR ·", "q16": "AGENDAR CITA ·", "q17": "AGENDAR CITA · tras SERVICIO", "q18": "AGENDAR CITA · tras FECHA", "q19": "AGENDAR CITA · tras HORA", "q20": "AGENDAR CITA · tras FRANJA", "q21": "AGENDAR CITA · SERVICIO → ?", "q22": "AGENDAR CITA · FECHA → ?", "q23": "AGENDAR CITA · HORA → ?", "q24": "AGENDAR CITA · FRANJA → ?", "q25": "REPROGRAMAR ·", "q26": "REPROGRAMAR CITA ·", "q27": "REPROGRAMAR CITA · tras ORIGEN", "q28": "REPROGRAMAR CITA · tras FECHA", "q29": "REPROGRAMAR CITA · tras HORA", "q30": "REPROGRAMAR CITA · ORIGEN → ?", "q31": "REPROGRAMAR CITA · FECHA → ?", "q32": "REPROGRAMAR CITA · HORA → ?", "q33": "CANCELAR ·", "q34": "CANCELAR CITA ·", "q35": "CANCELAR CITA · tras FECHA", "q36": "CANCELAR CITA · FECHA → ?", "q37": "CREAR ·", "q38": "CREAR TAREA ·", "q39": "CREAR TAREA · tras TITULO", "q40": "CREAR TAREA · tras FECHA", "q41": "CREAR TAREA · TITULO → ?", "q42": "CREAR TAREA · FECHA → ?", "q43": "ACLARAR ·", "q44": "ACLARAR · tras MOTIVO", "q45": "RECHAZAR ·", "q46": "RECHAZAR · tras MOTIVO"}, "categoria": {"CONSULTAR": "ACCION", "LISTAR": "ACCION", "AGENDAR": "ACCION", "REPROGRAMAR": "ACCION", "CANCELAR": "ACCION", "CREAR": "ACCION", "ACLARAR": "ACCION", "RECHAZAR": "ACCION", "DISPONIBILIDAD": "ENTIDAD", "CITAS": "ENTIDAD", "CITA": "ENTIDAD", "SERVICIOS": "ENTIDAD", "TAREAS": "ENTIDAD", "TAREA": "ENTIDAD", "SERVICIO": "PARAMETRO", "FECHA": "PARAMETRO", "HORA": "PARAMETRO", "FRANJA": "PARAMETRO", "ORIGEN": "PARAMETRO", "TITULO": "PARAMETRO", "MANANA": "FRANJA", "TARDE": "FRANJA", "NOCHE": "FRANJA", "ACCION": "MOTIVO", "FUERA_DE_ALCANCE": "MOTIVO", "NO_PERMITIDO": "MOTIVO"}};
+// léxico: mismas expresiones que TOKEN_SPEC en sfl.py
+const RE=/(\d{4}-\d{2}-\d{2})|(\d{2}:\d{2})|("(?:[^"\\\n]|\\.)*")|([A-Z][A-Z_]*)|([ \t]+)|(.)/gy;
+function lex(t){const out=[];RE.lastIndex=0;let m;
+  while(RE.lastIndex<t.length&&(m=RE.exec(t))){
+    if(m[1])out.push(['<fecha>',m[1]]);else if(m[2])out.push(['<hora>',m[2]]);
+    else if(m[3]){if(m[3].length<=2)throw'léxico: cadena_vacia';out.push(['<cadena>',m[3]])}
+    else if(m[4]){if(!(m[4] in D.categoria))throw'léxico: palabra_desconocida «'+m[4]+'»';out.push([m[4],m[4]])}
+    else if(m[6])throw'léxico: caracter_invalido «'+m[6]+'» en la posición '+(RE.lastIndex-1);}
+  if(!out.length)throw'léxico: instruccion_vacia';return out}
+function esperados(q){return Object.keys(D.delta).filter(k=>k.startsWith(q+'|')).map(k=>k.split('|')[1])}
+function probar(){const t=document.getElementById('in').value.trim(),r=document.getElementById('res');
+  let toks;try{toks=lex(t)}catch(e){r.innerHTML='<span class="err">✘ '+e+'</span>';return}
+  let q=D.inicial,path=[q];
+  for(const [s] of toks){const n=D.delta[q+'|'+s];
+    if(!n){r.innerHTML=path.join(' → ')+'\n<span class="err">✘ sintáctico: token_inesperado «'+s+'» en '+q+' ('+D.etiqueta[q]+')\n  se esperaba: '+esperados(q).join(', ')+'</span>';return}
+    q=n;path.push(q)}
+  if(!(q in D.aceptacion)){r.innerHTML=path.join(' → ')+'\n<span class="err">✘ sintáctico: instruccion_incompleta en '+q+'\n  se esperaba: '+esperados(q).join(', ')+'</span>';return}
+  r.innerHTML=path.join(' → ')+'\n<span class="ok">✔ aceptada: '+D.aceptacion[q]+'</span>'}
+document.getElementById('in').addEventListener('input',probar);
+document.querySelectorAll('.ej').forEach(s=>s.onclick=()=>{document.getElementById('in').value=s.textContent;probar()});
+probar();
+const tabs=[...document.querySelectorAll('.tab')],ds=[...document.querySelectorAll('.diag')];
+function show(i){tabs.forEach((t,j)=>t.classList.toggle('on',i==j));ds.forEach((d,j)=>d.classList.toggle('on',i==j));
+  const pre=ds[i].querySelector('pre.mermaid');if(window.mermaid&&!pre.dataset.processed)mermaid.run({nodes:[pre]})}
+tabs.forEach((t,i)=>t.onclick=()=>show(i));
+if(window.mermaid){mermaid.initialize({startOnLoad:false,theme:'default'})}
+show(4);
+</script></body></html>

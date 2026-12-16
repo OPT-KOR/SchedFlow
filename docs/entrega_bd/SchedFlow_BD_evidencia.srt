@@ -1,0 +1,231 @@
+1
+00:00:10,245 --> 00:00:12,415
+Hola, somos el equipo OPT-KOR.
+
+2
+00:00:12,595 --> 00:00:17,535
+En este video les mostramos la base de datos de SchedFlow, nuestro proyecto integrador.
+
+3
+00:00:17,715 --> 00:00:21,395
+Es un asistente de agenda, Jarvis, para negocios de servicios.
+
+4
+00:00:21,997 --> 00:00:28,867
+El usuario escribe como quiera y un modelo local, Qwen3 8B, lo traduce a nuestro lenguaje SFL.
+
+5
+00:00:29,067 --> 00:00:36,527
+El validador lo revisa con el lexer, el AFD y las reglas; si algo no cuadra, lo rechaza o pide aclarar.
+
+6
+00:00:36,727 --> 00:00:44,067
+Si es válido, el agente pide el «sí», y solo entonces el proyecto guarda la cita en la base de datos.
+
+7
+00:00:44,267 --> 00:00:50,197
+En veinte pruebas con el modelo real no hubo ninguna escritura sin confirmación.
+
+8
+00:00:50,807 --> 00:00:53,587
+Este es nuestro diagrama entidad-relación.
+
+9
+00:00:53,767 --> 00:00:59,347
+La tabla principal es citas, que une a un cliente, un servicio y un recurso, o sea, quien atiende.
+
+10
+00:00:59,527 --> 00:01:04,187
+Servicios y recursos se relacionan muchos a muchos con recurso_servicio.
+
+11
+00:01:04,367 --> 00:01:09,497
+El historial de citas lo llenan los disparadores, y abajo están las tablas sin relaciones.
+
+12
+00:01:10,099 --> 00:01:15,209
+En total tenemos diecinueve tablas, cuatro vistas, nueve disparadores y tres índices.
+
+13
+00:01:15,389 --> 00:01:18,149
+La tabla citas tiene cuatro llaves foráneas.
+
+14
+00:01:18,329 --> 00:01:23,969
+En su definición se ven la llave primaria, los campos NOT NULL y los CHECK del estado y de las fechas.
+
+15
+00:01:24,571 --> 00:01:26,341
+Empezamos con el registro.
+
+16
+00:01:26,521 --> 00:01:28,321
+Antes hay cinco clientes.
+
+17
+00:01:28,501 --> 00:01:36,531
+Damos de alta a Ricardo Navarro desde el panel, y al volver a consultar ya aparece como el cliente seis, con el teléfono guardado sin espacios.
+
+18
+00:01:37,138 --> 00:01:41,678
+Para consultar, la pestaña Agenda lee la vista v_agenda, que une cuatro tablas.
+
+19
+00:01:41,858 --> 00:01:45,888
+En la consola, la misma vista regresa los mismos cinco registros.
+
+20
+00:01:46,492 --> 00:01:50,722
+Ahora editamos al cliente seis: le cambiamos el correo y el teléfono.
+
+21
+00:01:50,902 --> 00:01:55,692
+La consola muestra la misma fila, con el mismo id, pero ya con los datos nuevos.
+
+22
+00:01:56,300 --> 00:01:58,440
+Luego probamos datos inválidos.
+
+23
+00:01:58,620 --> 00:02:01,890
+Un correo repetido lo rechaza la restricción UNIQUE.
+
+24
+00:02:02,070 --> 00:02:04,820
+Un correo sin arroba lo detiene un disparador.
+
+25
+00:02:05,000 --> 00:02:07,760
+Y un nombre vacío lo detiene la aplicación.
+
+26
+00:02:07,940 --> 00:02:10,200
+Al final siguen siendo seis clientes.
+
+27
+00:02:10,804 --> 00:02:14,324
+En servicios, una duración de cero minutos no pasa el CHECK.
+
+28
+00:02:14,504 --> 00:02:17,824
+Con sesenta minutos, el servicio Tinte sí se guarda.
+
+29
+00:02:18,425 --> 00:02:22,475
+Para eliminar: Ricardo no tiene citas, así que se borra sin problema.
+
+30
+00:02:22,655 --> 00:02:28,515
+María López sí tiene citas, y la llave foránea no deja borrarla, así que sus citas quedan intactas.
+
+31
+00:02:29,675 --> 00:02:31,545
+Ahora, los temas del semestre.
+
+32
+00:02:31,725 --> 00:02:33,425
+Primero, los disparadores.
+
+33
+00:02:33,605 --> 00:02:38,695
+Si insertamos a mano una copia de la cita uno, el disparador de traslape la rechaza.
+
+34
+00:02:38,875 --> 00:02:42,405
+Otro disparador no deja guardar tareas con título vacío.
+
+35
+00:02:43,011 --> 00:02:44,731
+Segundo, transacciones.
+
+36
+00:02:44,911 --> 00:02:48,451
+Abrimos una, insertamos un cliente de prueba y ya hay seis.
+
+37
+00:02:48,631 --> 00:02:50,751
+Con ROLLBACK regresamos a cinco.
+
+38
+00:02:50,931 --> 00:02:56,031
+La aplicación hace lo mismo con su método tx: si algo falla, no se guarda nada.
+
+39
+00:02:56,634 --> 00:02:59,444
+Tercero, vistas y consultas con funciones.
+
+40
+00:02:59,624 --> 00:03:05,784
+La vista de resumen de servicios usa COUNT, SUM, COALESCE y ROUND para sacar las citas y el ingreso estimado.
+
+41
+00:03:05,964 --> 00:03:12,044
+También calculamos la carga de cada persona con AVG, y el dominio del correo con funciones de texto.
+
+42
+00:03:12,647 --> 00:03:15,237
+Cuarto, funciones definidas por el usuario.
+
+43
+00:03:15,417 --> 00:03:19,737
+SQLite no tiene CREATE FUNCTION, así que las programamos en Python.
+
+44
+00:03:19,917 --> 00:03:25,007
+hora_local pasa la hora UTC a la de México, y dia_semana regresa el nombre del día.
+
+45
+00:03:25,608 --> 00:03:27,608
+Quinto, roles y privilegios.
+
+46
+00:03:27,788 --> 00:03:31,278
+SQLite no tiene GRANT, así que usamos su autorizador.
+
+47
+00:03:31,458 --> 00:03:33,988
+El lector solo puede consultar vistas.
+
+48
+00:03:34,168 --> 00:03:36,688
+El operador puede insertar, pero no borrar.
+
+49
+00:03:36,868 --> 00:03:38,738
+Y el administrador puede todo.
+
+50
+00:03:39,341 --> 00:03:41,561
+Sexto, la conectividad con Python.
+
+51
+00:03:41,741 --> 00:03:49,621
+La clase Database abre la conexión, activa las llaves foráneas y usa consultas con parámetros para evitar inyección SQL.
+
+52
+00:03:49,801 --> 00:03:52,691
+La API y las pantallas pasan por esa clase.
+
+53
+00:03:53,295 --> 00:03:55,195
+Por último, la persistencia.
+
+54
+00:03:55,375 --> 00:03:58,285
+Apagamos el servidor y lo volvemos a prender.
+
+55
+00:03:58,465 --> 00:04:03,775
+El servicio Tinte que registramos sigue ahí, porque los datos se guardan en el archivo de la base.
+
+56
+00:04:04,376 --> 00:04:08,906
+Para cerrar, esta es la lista de lo que pedía la actividad.
+
+57
+00:04:09,106 --> 00:04:16,306
+Todo quedó cubierto: diseño, operaciones desde la interfaz, validaciones y seis temas del semestre.
+
+58
+00:04:16,506 --> 00:04:18,706
+Gracias por su atención.

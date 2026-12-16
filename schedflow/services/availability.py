@@ -43,7 +43,7 @@ class Availability:
 
     def free_slots(self, servicio_id: int, fecha: date, recurso_id: int | None = None,
                    desde: str = "00:00", hasta: str = "24:00", ignore_cita_id: int | None = None,
-                   dedupe: bool = True) -> SlotResult:
+                   dedupe: bool = True, dur_min: int | None = None) -> SlotResult:
         prof, svc = self.catalog.perfil(), self.catalog.servicio(servicio_id)
         tz, res = prof["zona_horaria"], SlotResult()
         if not svc:
@@ -52,7 +52,7 @@ class Availability:
         if fecha < now.date() or fecha > now.date() + timedelta(days=prof["max_dias"]):
             return res
         min_start = now + timedelta(minutes=prof["anticipacion_min"])
-        dur, step = svc["duracion_min"], prof["slot_min"]
+        dur, step = dur_min or svc["duracion_min"], prof["slot_min"]   # dur_min: lo que dijo el usuario («una hora»)
         recursos = self.catalog.recursos_de(servicio_id)
         if recurso_id:
             recursos = [r for r in recursos if r["id"] == recurso_id]
@@ -105,19 +105,42 @@ class Availability:
             res.slots.append(s)
         return res
 
+    def free_ranges(self, servicio_id: int, fecha: date, recurso_id: int | None = None,
+                    desde: str = "00:00", hasta: str = "24:00") -> tuple[list[tuple[str, str]], bool]:
+        """Huecos libres del día como rangos [(«09:00», «13:30»), …] y si el día está entero libre (todo el horario
+        de atención, sin nada ocupado). Así se dice «mañana lo tienes libre todo el día» en vez de una lista de horas."""
+        step = self.catalog.perfil()["slot_min"]
+        sl = self.free_slots(servicio_id, fecha, recurso_id, desde, hasta, dur_min=step)
+        rangos: list[list[int]] = []
+        for x in sl.slots:
+            t = _mins(x.hora)
+            if rangos and t <= rangos[-1][1]:
+                rangos[-1][1] = max(rangos[-1][1], t + step)
+            else:
+                rangos.append([t, t + step])
+        abierto = sorted((_mins(r["inicio"]), _mins(r["fin"])) for rec in self.catalog.recursos_de(servicio_id)
+                         if not recurso_id or rec["id"] == recurso_id
+                         for r in self.db.all("SELECT inicio, fin FROM reglas_disponibilidad WHERE recurso_id=? AND dia_semana=?",
+                                              (rec["id"], fecha.weekday())))
+        abierto = [(max(a, _mins(desde)), min(b, _mins(hasta))) for a, b in abierto if b > _mins(desde) and a < _mins(hasta)]
+        entero = bool(rangos) and [tuple(r) for r in rangos] == sorted(set(abierto))
+        return [(_hhmm(a), _hhmm(b)) for a, b in rangos], entero
+
     def find_slot(self, servicio_id: int, fecha: date, hora: str, recurso_id: int | None = None,
-                  prefer_resource: int | None = None, ignore_cita_id: int | None = None) -> tuple[Slot | None, bool]:
-        r = self.free_slots(servicio_id, fecha, recurso_id, hora, "24:00", ignore_cita_id, dedupe=False)
+                  prefer_resource: int | None = None, ignore_cita_id: int | None = None,
+                  dur_min: int | None = None) -> tuple[Slot | None, bool]:
+        r = self.free_slots(servicio_id, fecha, recurso_id, hora, "24:00", ignore_cita_id, dedupe=False, dur_min=dur_min)
         cands = [s for s in r.slots if s.hora == hora]
         if prefer_resource:
             cands.sort(key=lambda s: s.recurso_id != prefer_resource)
         return (cands[0] if cands else None), r.calendar_ok
 
     def buscar_horarios(self, servicio_id: int, desde: date, n: int = 5, recurso_id: int | None = None,
-                        max_days: int = 14, hora_desde: str = "00:00", hora_hasta: str = "24:00") -> SlotResult:
+                        max_days: int = 14, hora_desde: str = "00:00", hora_hasta: str = "24:00",
+                        dur_min: int | None = None) -> SlotResult:
         out = SlotResult()
         for k in range(max_days + 1):
-            r = self.free_slots(servicio_id, desde + timedelta(days=k), recurso_id, hora_desde, hora_hasta)
+            r = self.free_slots(servicio_id, desde + timedelta(days=k), recurso_id, hora_desde, hora_hasta, dur_min=dur_min)
             out.calendar_ok &= r.calendar_ok
             out.slots += r.slots
             if len(out.slots) >= n:

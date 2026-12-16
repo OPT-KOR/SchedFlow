@@ -177,6 +177,8 @@ def test_questions_mid_booking_keep_the_flow():
 def test_task_created_mid_booking_does_not_inherit_the_appointment_date():
     app = mk()
     r = talk(app, "quiero un corte el jueves a las 10 de la mañana", "mejor anótame una tarea de comprar café")
+    assert r.estado == "PEDIR_VENCE"                          # no toma el jueves de la cita: pregunta
+    talk(app, "sin fecha")
     t = app.tasks.listar(True)[-1]
     assert t["titulo"] == "comprar café" and t["vence"] is None
 

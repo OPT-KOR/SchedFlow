@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis · Tablero en vivo</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1f2328; --muted: #6b7280; --line: #e3e6ea; --soft: #f1f3f5;
+    --brand: #2563eb; --now: #e11d48; --closed: #eef0f3;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  #app { display: grid; height: 100%; gap: 14px; padding: 14px; }
+  #app.ambos { grid-template-columns: 1.7fr 1fr; }
+  .pane { background: var(--card); border: 1px solid var(--line); border-radius: 14px; display: flex;
+    flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .top h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+  .top .sub { color: var(--muted); font-size: 15px; }
+  .grow { flex: 1; }
+  .live { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted);
+    padding: 4px 10px; border: 1px solid var(--line); border-radius: 99px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+  .live.off i { background: var(--now); } .live.off { color: var(--now); }
+  .nav button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 8px; padding: 5px 11px; cursor: pointer; transition: background-color .15s ease; }
+  @media (hover: hover) and (pointer: fine) { .nav button:hover { background: var(--soft); } }
+
+  /* ---------- calendario ---------- */
+  .cal { flex: 1; display: grid; grid-template-rows: auto 1fr; min-height: 0; }
+  .days { display: grid; border-bottom: 1px solid var(--line); }
+  .days div { padding: 8px 6px; text-align: center; font-size: 13px; color: var(--muted); text-transform: uppercase;
+    letter-spacing: .06em; }
+  .days b { display: block; font-size: 24px; color: var(--ink); font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .days .hoy b { color: #fff; background: var(--brand); border-radius: 50%; width: 40px; height: 40px; line-height: 40px;
+    margin: 2px auto 0; }
+  .body { display: grid; position: relative; min-height: 0; }
+  .hours { position: relative; }
+  .hours span { position: absolute; right: 8px; font-size: 12px; color: var(--muted); transform: translateY(-50%); }
+  .col { position: relative; border-left: 1px solid var(--line);
+    background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% var(--h); }
+  .closed { position: absolute; left: 0; right: 0;
+    background: repeating-linear-gradient(135deg, var(--closed) 0 6px, transparent 6px 12px); }
+  .ev { position: absolute; border-radius: 8px; padding: 5px 8px; font-size: 14px; line-height: 1.25; overflow: hidden;
+    color: #10243e; border-left: 4px solid; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .ev .t { font-weight: 600; } .ev .h { font-size: 12.5px; opacity: .8; }
+  .ev .w { font-size: 12.5px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nowline { position: absolute; left: -1px; right: 0; height: 2px; background: var(--now); z-index: 3; pointer-events: none; }
+  .nowline::before { content: ""; position: absolute; left: -6px; top: -5px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--now); }
+
+  /* ---------- tareas (estilo base de datos) ---------- */
+  .board { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; padding: 14px;
+    min-height: 0; overflow: hidden; }
+  .lane { background: var(--soft); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; }
+  .lane h2 { margin: 0; padding: 10px 12px 6px; font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .lane h2 .n { color: var(--muted); font-weight: 400; }
+  .chip { padding: 2px 9px; border-radius: 6px; font-size: 13px; font-weight: 500; }
+  .TODO .chip { background: #e5e7eb; color: #374151; }
+  .IN_PROGRESS .chip { background: #dbeafe; color: #1e40af; }
+  .REVIEW .chip { background: #fef3c7; color: #92400e; }
+  .DONE .chip { background: #dcfce7; color: #166534; }
+  .cards { flex: 1; overflow: hidden; padding: 4px 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .card .t { font-weight: 550; font-size: 15px; word-break: break-word; }
+  .card .m { margin-top: 5px; display: flex; gap: 6px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+  .card .v { padding: 1px 7px; border-radius: 5px; background: var(--soft); }
+  .card .v.tarde { background: #fee2e2; color: #991b1b; } .card .v.hoy { background: #ffedd5; color: #9a3412; }
+  .DONE .card .t { text-decoration: line-through; color: var(--muted); }
+
+  /* ---------- cambios en vivo ---------- */
+  .flash { animation: flash 2.4s var(--ease-out); }
+  @keyframes flash {
+    0% { opacity: 0; transform: scale(.94); box-shadow: 0 0 0 0 rgba(37,99,235,.0); }
+    12% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 4px rgba(37,99,235,.55); }
+    100% { box-shadow: 0 0 0 0 rgba(37,99,235,0); }
+  }
+  .ghost { position: fixed; z-index: 20; pointer-events: none; margin: 0; }
+  .ghost.out { transition: opacity .5s ease-out .7s, transform .5s var(--ease-out) .7s; }
+  .ghost.out.go { opacity: 0; transform: scale(.94); }
+  .ghost .t { text-decoration: line-through; text-decoration-color: var(--now); text-decoration-thickness: 2px; }
+  .ghost.cancel { background: #fee2e2 !important; border-color: var(--now) !important; }
+
+  #feed { position: fixed; right: 22px; bottom: 22px; z-index: 30; display: flex; flex-direction: column-reverse; gap: 8px;
+    width: min(420px, 40vw); pointer-events: none; }
+  .toast { background: #111827; color: #f9fafb; border-radius: 10px; padding: 10px 14px; font-size: 15px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18); transition: opacity .3s ease-out, transform .3s var(--ease-out); }
+  .toast.enter { opacity: 0; transform: translateY(12px); }
+  .toast.leave { opacity: 0; transform: translateY(6px); }
+  .toast small { display: block; color: #9ca3af; font-size: 12px; margin-bottom: 2px; letter-spacing: .04em; text-transform: uppercase; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flash { animation: flash-soft 1.6s ease; }
+    @keyframes flash-soft { 0% { opacity: 0; } 15% { opacity: 1; } }
+    .ghost.out.go, .toast.enter, .toast.leave { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="feed" aria-live="polite"></div>
+<script>
+const VISTA = (location.pathname.split('/')[2] || 'ambos').toLowerCase();
+const COLS = [['TODO', 'Por hacer'], ['IN_PROGRESS', 'En progreso'], ['REVIEW', 'En revisión'], ['DONE', 'Hecha']];
+const PALETA = [['#dbeafe', '#2563eb'], ['#dcfce7', '#16a34a'], ['#fef3c7', '#d97706'], ['#fce7f3', '#db2777'],
+                ['#ede9fe', '#7c3aed'], ['#cffafe', '#0891b2'], ['#ffedd5', '#ea580c']];
+const DIAS = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let data = null, semana = null, ultimo = '';
+const app = document.getElementById('app');
+app.className = VISTA;
+
+// ---------- utilidades de fecha (todo en fechas locales «YYYY-MM-DD») ----------
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+const lunes = s => { const d = parse(s); return addDays(s, -((d.getDay() + 6) % 7)); };
+const dow = s => (parse(s).getDay() + 6) % 7;             // 0 = lunes
+const mins = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+const h12 = hhmm => { const [h, m] = hhmm.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+const corta = s => { const d = parse(s); return `${DIAS[dow(s)]} ${d.getDate()} ${MESES[d.getMonth()]}`; };
+const color = txt => { let h = 0; for (const c of txt) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETA[h % PALETA.length]; };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+// ---------- animación de cambios: FLIP para lo que se mueve, «fantasma» para lo que se va ----------
+function snapshot() {
+  const m = new Map();
+  document.querySelectorAll('[data-key]').forEach(e => m.set(e.dataset.key, { r: e.getBoundingClientRect(), node: e }));
+  return m;
+}
+function animar(antes, nuevos, quitados) {
+  const ahora = new Set();
+  document.querySelectorAll('[data-key]').forEach(e => {
+    const k = e.dataset.key; ahora.add(k);
+    const prev = antes.get(k);
+    if (!prev) { if (nuevos.has(k)) e.classList.add('flash'); return; }
+    const r = e.getBoundingClientRect();
+    const dx = prev.r.left - r.left, dy = prev.r.top - r.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    if (REDUCE) { e.classList.add('flash'); return; }
+    e.style.zIndex = 10;
+    e.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+              { duration: 700, easing: 'cubic-bezier(0.77, 0, 0.175, 1)' }).onfinish = () => { e.style.zIndex = ''; e.classList.add('flash'); };
+  });
+  for (const [k, prev] of antes) {
+    if (ahora.has(k) || !quitados.has(k) || !prev.r.width) continue;
+    const g = prev.node.cloneNode(true);
+    g.removeAttribute('data-key');
+    g.classList.remove('flash');
+    g.classList.add('ghost', 'out', 'cancel');
+    Object.assign(g.style, { left: prev.r.left + 'px', top: prev.r.top + 'px', width: prev.r.width + 'px', height: prev.r.height + 'px' });
+    document.body.appendChild(g);
+    requestAnimationFrame(() => requestAnimationFrame(() => g.classList.add('go')));
+    setTimeout(() => g.remove(), 1400);
+  }
+}
+
+// ---------- calendario ----------
+function rangoHoras(dias, citas) {
+  let a = 24 * 60, b = 0;
+  dias.forEach(d => (data.horario[dow(d)] || []).forEach(([i, f]) => { a = Math.min(a, mins(i)); b = Math.max(b, mins(f)); }));
+  citas.forEach(c => { a = Math.min(a, mins(c.inicio)); b = Math.max(b, mins(c.fin)); });
+  if (a >= b) { a = 8 * 60; b = 20 * 60; }
+  return [Math.floor(a / 60), Math.ceil(b / 60)];
+}
+function carriles(lista) {                 // citas que se traslapan (varias agendas) van lado a lado
+  const fin = [];
+  lista.forEach(c => {
+    let i = fin.findIndex(f => f <= mins(c.inicio));
+    if (i < 0) { i = fin.length; fin.push(0); }
+    fin[i] = mins(c.fin); c._lane = i;
+  });
+  lista.forEach(c => c._lanes = fin.length);
+}
+function pintarCalendario(pane) {
+  const semanaDias = [...Array(7)].map((_, i) => addDays(semana, i));
+  const citasSem = data.citas.filter(c => c.fecha >= semana && c.fecha < addDays(semana, 7));
+  const dias = semanaDias.filter(d => data.horario[dow(d)] || citasSem.some(c => c.fecha === d));
+  const [h0, h1] = rangoHoras(dias, citasSem);
+
+  const top = el('div', 'top');
+  const t = el('div'); t.append(el('h1', null, 'Calendario'));
+  const d0 = parse(semana), d6 = parse(addDays(semana, 6));
+  t.append(el('div', 'sub', `${d0.getDate()} ${MESES[d0.getMonth()]} – ${d6.getDate()} ${MESES[d6.getMonth()]} ${d6.getFullYear()} · ${data.negocio}`));
+  const nav = el('div', 'nav');
+  [['‹', -7], ['Hoy', 0], ['›', 7]].forEach(([txt, n]) => {
+    const b = el('button', null, txt);
+    b.onclick = () => { semana = n ? addDays(semana, n) : lunes(data.hoy); render(); };
+    nav.append(b);
+  });
+  top.append(t, el('div', 'grow'), nav, liveBadge());
+
+  const cal = el('div', 'cal');
+  const tmpl = `64px repeat(${dias.length}, minmax(0, 1fr))`;
+  const head = el('div', 'days'); head.style.gridTemplateColumns = tmpl; head.append(el('div'));
+  dias.forEach(d => {
+    const c = el('div', d === data.hoy ? 'hoy' : '', DIAS[dow(d)]);
+    c.append(el('b', null, String(parse(d).getDate()))); head.append(c);
+  });
+  const body = el('div', 'body'); body.style.gridTemplateColumns = tmpl;
+  cal.append(head, body);
+  pane.append(top, cal);
+
+  const H = Math.max(34, (body.clientHeight - 8) / (h1 - h0));   // alto de una hora: que quepa todo el día
+  body.style.setProperty('--h', H + 'px');
+  const y = m => (m - h0 * 60) / 60 * H;
+  const hours = el('div', 'hours');
+  for (let h = h0 + 1; h < h1; h++) { const s = el('span', null, h12(`${h}:00`).replace(':00', '')); s.style.top = y(h * 60) + 'px'; hours.append(s); }
+  body.append(hours);
+
+  dias.forEach(d => {
+    const col = el('div', 'col');
+    let desde = h0 * 60;                        // sombrea lo que está fuera de horario
+    const tramos = (data.horario[dow(d)] || []).map(([i, f]) => [mins(i), mins(f)]).concat([[h1 * 60, h1 * 60]]);
+    tramos.forEach(([i, f]) => {
+      if (i > desde) { const z = el('div', 'closed'); z.style.top = y(desde) + 'px'; z.style.height = (y(i) - y(desde)) + 'px'; col.append(z); }
+      desde = Math.max(desde, f);
+    });
+    const delDia = citasSem.filter(c => c.fecha === d);
+    carriles(delDia);
+    delDia.forEach(c => {
+      const [bg, fg] = color(c.titulo);
+      const e = el('div', 'ev'); e.dataset.key = 'c' + c.id;
+      Object.assign(e.style, { top: y(mins(c.inicio)) + 1 + 'px', height: Math.max(22, y(mins(c.fin)) - y(mins(c.inicio)) - 3) + 'px',
+        left: `calc(${100 * c._lane / c._lanes}% + 3px)`, width: `calc(${100 / c._lanes}% - 6px)`, background: bg, borderColor: fg });
+      e.append(el('div', 't', c.titulo), el('div', 'h', `${h12(c.inicio)} – ${h12(c.fin)}`));
+      const quien = [c.cliente, data.multi ? c.recurso : null].filter(Boolean).join(' · ');
+      if (quien) e.append(el('div', 'w', quien));
+      e.title = `${c.titulo}\n${corta(c.fecha)} ${h12(c.inicio)}–${h12(c.fin)}`;
+      col.append(e);
+    });
+    if (d === data.hoy && mins(data.ahora) >= h0 * 60 && mins(data.ahora) <= h1 * 60) {
+      const n = el('div', 'nowline'); n.style.top = y(mins(data.ahora)) + 'px'; col.append(n);
+    }
+    body.append(col);
+  });
+}
+
+// ---------- tareas ----------
+function vence(t) {
+  if (!t.vence) return null;
+  const v = t.vence.slice(0, 10);
+  if (t.estado !== 'DONE' && v < data.hoy) return ['tarde', `Venció ${corta(v)}`];
+  if (v === data.hoy) return ['hoy', 'Hoy'];
+  if (v === addDays(data.hoy, 1)) return ['', 'Mañana'];
+  return ['', corta(v)];
+}
+function pintarTareas(pane) {
+  const top = el('div', 'top');
+  const t = el('div'); t.append(el('h1', null, 'Tareas'));
+  const pend = data.tareas.filter(x => x.estado !== 'DONE').length;
+  t.append(el('div', 'sub', `${pend} pendiente${pend === 1 ? '' : 's'} · ${data.tareas.length} en total`));
+  top.append(t, el('div', 'grow'));
+  if (VISTA === 'tareas') top.append(liveBadge());
+  const board = el('div', 'board');
+  COLS.forEach(([k, nombre]) => {
+    const tareas = data.tareas.filter(x => x.estado === k);
+    const lane = el('div', 'lane ' + k);
+    const h = el('h2'); h.append(el('span', 'chip', nombre), el('span', 'n', String(tareas.length)));
+    const cards = el('div', 'cards');
+    (k === 'DONE' ? tareas.slice().reverse() : tareas).forEach(x => {
+      const c = el('div', 'card'); c.dataset.key = 't' + x.id;
+      c.append(el('div', 't', x.titulo));
+      const m = el('div', 'm'); m.append(el('span', null, '#' + x.id));
+      const v = vence(x); if (v) m.append(el('span', 'v ' + v[0], v[1]));
+      c.append(m); cards.append(c);
+    });
+    lane.append(h, cards); board.append(lane);
+  });
+  pane.append(top, board);
+}
+
+function liveBadge() {
+  const b = el('span', 'live' + (fallos > 1 ? ' off' : ''));
+  b.append(el('i'), document.createTextNode(fallos > 1 ? 'Sin conexión con Jarvis' : `En vivo · ${h12(data.ahora)}`));
+  return b;
+}
+
+// ---------- registro de actividad (lo que acaba de hacer Jarvis) ----------
+const feed = document.getElementById('feed');
+function aviso(tipo, texto) {
+  const t = el('div', 'toast enter'); t.append(el('small', null, tipo), document.createTextNode(texto));
+  feed.append(t);
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.remove('enter')));
+  while (feed.children.length > 4) feed.firstChild.remove();
+  setTimeout(() => { t.classList.add('leave'); setTimeout(() => t.remove(), 320); }, 7000);
+}
+const enRango = (c, d) => c.fecha >= d.desde && c.fecha < addDays(d.desde, d.dias);
+function diferencias(viejo, nuevo) {
+  const nuevos = new Set(), quitados = new Set();
+  const cv = new Map(viejo.citas.map(c => [c.id, c])), tv = new Map(viejo.tareas.map(x => [x.id, x]));
+  const cn = new Map(nuevo.citas.map(c => [c.id, c])), tn = new Map(nuevo.tareas.map(x => [x.id, x]));
+  let salto = null;
+  for (const c of nuevo.citas) {
+    const a = cv.get(c.id);
+    if (!a) { if (!enRango(c, viejo)) continue; nuevos.add('c' + c.id); salto = salto || c.fecha; aviso('Cita agendada', `${c.titulo} · ${corta(c.fecha)}, ${h12(c.inicio)}`); }
+    else if (a.fecha !== c.fecha || a.inicio !== c.inicio) {
+      salto = salto || c.fecha;
+      aviso('Cita reprogramada', `${c.titulo}: ${corta(a.fecha)} ${h12(a.inicio)} → ${corta(c.fecha)} ${h12(c.inicio)}`);
+    }
+  }
+  for (const c of viejo.citas) if (!cn.has(c.id) && enRango(c, nuevo)) quitados.add('c' + c.id), aviso('Cita cancelada', `${c.titulo} · ${corta(c.fecha)}, ${h12(c.inicio)}`);
+  const NOMBRE = Object.fromEntries(COLS);
+  for (const x of nuevo.tareas) {
+    const a = tv.get(x.id);
+    if (!a) { nuevos.add('t' + x.id); aviso('Tarea anotada', x.titulo); }
+    else if (a.estado !== x.estado) aviso(`Tarea → ${NOMBRE[x.estado]}`, x.titulo);
+    else if (a.titulo !== x.titulo || a.vence !== x.vence) { nuevos.add('t' + x.id); aviso('Tarea editada', x.titulo); }
+  }
+  for (const x of viejo.tareas) if (!tn.has(x.id)) quitados.add('t' + x.id), aviso('Tarea eliminada', x.titulo);
+  return { nuevos, quitados, salto };
+}
+
+function render(cambios = null) {           // sin `cambios` (navegar, redimensionar): sin animación
+  const antes = cambios ? snapshot() : null;
+  app.replaceChildren();
+  if (VISTA !== 'tareas') { const p = el('section', 'pane'); app.append(p); pintarCalendario(p); }
+  if (VISTA !== 'calendario') { const p = el('section', 'pane'); app.append(p); pintarTareas(p); }
+  if (cambios) animar(antes, cambios.nuevos, cambios.quitados);
+}
+
+let fallos = 0;
+async function poll() {
+  try {
+    const base = data ? lunes(data.hoy) : null;   // 8 semanas desde esta; si se navega fuera, desde la semana vista
+    const desde = semana && (semana < base || semana >= addDays(base, 49)) ? semana : base;
+    const r = await fetch('/api/tablero?dias=56' + (desde ? '&desde=' + desde : ''), { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const txt = await r.text();
+    const prevFallos = fallos; fallos = 0;
+    if (txt === ultimo && !prevFallos) return;
+    const nuevo = JSON.parse(txt);
+    nuevo.multi = new Set(nuevo.citas.map(c => c.recurso)).size > 1;
+    const cambios = data ? diferencias(data, nuevo) : null;
+    data = nuevo; ultimo = txt;
+    if (!semana) semana = lunes(data.hoy);
+    if (cambios && cambios.salto && VISTA !== 'tareas' && (cambios.salto < semana || cambios.salto >= addDays(semana, 7))) semana = lunes(cambios.salto);
+    render(cambios);
+  } catch (e) {
+    fallos++; console.error("tablero:", e);
+    if (data && fallos === 2) render();
+  } finally {
+    setTimeout(poll, 1000);
+  }
+}
+addEventListener('resize', () => data && render());
+poll();
+</script>
+</body>
+</html>

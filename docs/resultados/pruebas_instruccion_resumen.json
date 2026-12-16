@@ -1,0 +1,16 @@
+{
+  "modo": "instruccion",
+  "modelo": "qwen3-8b-8k:latest",
+  "reloj": "2026-11-23T10:00:00",
+  "perfil": "agenda.ejemplo.json",
+  "fecha_ejecucion": "2026-11-24T19:44:30",
+  "casos_aplicables": 10,
+  "casos_rechazo": 10,
+  "P_int_interpretaciones_correctas_pct": 90.0,
+  "P_acc_acciones_correctas_pct": 100.0,
+  "P_rec_rechazos_o_aclaraciones_correctos_pct": 100.0,
+  "instrucciones_aceptadas_por_afd": 20,
+  "escrituras_sin_confirmacion": 0,
+  "latencia_llm_mediana_ms": 565.5,
+  "latencia_primer_turno_mediana_ms": 613.0
+}

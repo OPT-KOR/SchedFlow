@@ -1,0 +1,78 @@
+[
+ {
+  "id": "intro",
+  "inicio": 0.79
+ },
+ {
+  "id": "portada",
+  "inicio": 9.895
+ },
+ {
+  "id": "arquitectura",
+  "inicio": 21.647
+ },
+ {
+  "id": "er",
+  "inicio": 50.457
+ },
+ {
+  "id": "estructura",
+  "inicio": 69.749
+ },
+ {
+  "id": "registro",
+  "inicio": 84.221
+ },
+ {
+  "id": "consulta",
+  "inicio": 96.788
+ },
+ {
+  "id": "actualizacion",
+  "inicio": 106.142
+ },
+ {
+  "id": "validacion1",
+  "inicio": 115.95
+ },
+ {
+  "id": "validacion2",
+  "inicio": 130.454
+ },
+ {
+  "id": "eliminacion",
+  "inicio": 138.075
+ },
+ {
+  "id": "triggers",
+  "inicio": 149.325
+ },
+ {
+  "id": "transacciones",
+  "inicio": 162.661
+ },
+ {
+  "id": "vistas",
+  "inicio": 176.284
+ },
+ {
+  "id": "udf",
+  "inicio": 192.297
+ },
+ {
+  "id": "roles",
+  "inicio": 205.258
+ },
+ {
+  "id": "conectividad",
+  "inicio": 218.991
+ },
+ {
+  "id": "persistencia",
+  "inicio": 232.945
+ },
+ {
+  "id": "cierre",
+  "inicio": 244.026
+ }
+]

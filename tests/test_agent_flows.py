@@ -186,7 +186,8 @@ def test_cancel_notifies_waitlist(app, talk):
 # ------------------------------------------------------------------ consultas
 def test_availability_query(app, talk):
     r = talk("q", "¿qué horarios tienen para corte el viernes por la tarde?")
-    assert "Horarios libres" in r.text and "pm" in r.text and "am" not in r.text.split("Horarios")[1].replace("pm", "")
+    assert r.text.startswith("Para corte, el viernes 16 de octubre en la tarde lo tienes libre:")   # rangos, no horas sueltas
+    assert "de 12:00 pm a 2:00 pm" in r.text and " am" not in r.text
 
 
 def test_my_appointments(app, talk):
@@ -211,7 +212,7 @@ def test_unauthorized_write_is_audited_as_blocked(app):
 
 def test_overlong_and_empty_messages(app, talk):
     assert "demasiado largo" in talk("z", "a" * 600).text
-    assert "Escríbeme" in talk("z", "   ").text
+    assert "qué necesitas" in talk("z", "   ").text
 
 
 def test_reset_command(app, talk):
@@ -230,7 +231,7 @@ def test_fsm_audit_log(app, talk):
 # ------------------------------------------------------------------ tareas
 def test_tasks_commands_and_fsm(app, talk):
     assert "Tarea #1" in talk("t", "/tarea Comprar guantes @viernes").text
-    assert "vence 2026-10-16" in talk("t", "/tareas").text
+    assert "vence el viernes 16 de octubre" in talk("t", "/tareas").text
     assert "No se puede" in talk("t", "/estado 1 hecha").text            # TODO→DONE prohibido
     assert "En progreso" in talk("t", "/estado 1 en progreso").text
     assert "En revisión" in talk("t", "/estado #1 revision").text
@@ -330,7 +331,7 @@ def test_name_given_early_is_not_lost(app, talk):
 def test_question_during_confirmation_does_not_change_the_booking(app, talk):
     book(talk)
     r = talk("u1", "¿qué horarios hay el sábado para barba?")
-    assert r.flujo is None and "Horarios libres" in r.text and citas(app) == []
+    assert r.flujo is None and "sábado 17 de octubre tienes libre de" in r.text and citas(app) == []
 
 
 def test_short_cancel_during_booking_aborts_process_not_an_appointment(app, talk):

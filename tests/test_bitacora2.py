@@ -17,7 +17,7 @@ def mk_generic():
 
 
 def book(app, frase, motivo=None, sid=OWNER):
-    msgs = [frase] + ([motivo] if motivo else []) + ["ana@gmail.com", "Haziel", "sí"]
+    msgs = [frase] + ([motivo] if motivo else []) + ["no sé", "ana@gmail.com", "Haziel", "sí"]   # «no sé» = dura lo típico
     return talk(app, *msgs, sid=sid)
 
 
@@ -37,7 +37,9 @@ def test_generic_appointment_asks_what_it_is_about():
     app = mk_generic()
     r = talk(app, "Agenda una cita para mañana a las cinco de la tarde.", sid=OWNER)
     assert r.estado == "PEDIR_MOTIVO" and "¿De qué es la cita?" in r.text, r.text
-    r = talk(app, "con el dentista", "ana@gmail.com", "Haziel", sid=OWNER)
+    r = talk(app, "con el dentista", sid=OWNER)
+    assert r.estado == "PEDIR_DURACION" and "¿Cuánto va a durar" in r.text, r.text
+    r = talk(app, "media hora", "ana@gmail.com", "Haziel", sid=OWNER)
     assert r.estado == "CONFIRMACION" and "Cita con el dentista" in r.text, r.text
     r = talk(app, "sí", sid=OWNER)
     assert "Cita con el dentista" in r.text
@@ -47,14 +49,15 @@ def test_generic_appointment_asks_what_it_is_about():
 def test_motive_given_up_front_is_not_asked_again():
     app = mk_generic()
     r = talk(app, "agenda una reunión con el contador el viernes a las 10 de la mañana", sid=OWNER)
-    assert r.estado == "PEDIR_CORREO", r.text
-    r = talk(app, "ana@gmail.com", "Haziel", sid=OWNER)
+    assert r.estado == "PEDIR_DURACION", r.text
+    r = talk(app, "una hora", "ana@gmail.com", "Haziel", sid=OWNER)
     assert "Reunión con el contador" in r.text
 
 
 def test_motive_can_be_skipped():
     app = mk_generic()
-    r = talk(app, "agenda una llamada mañana a las 11 de la mañana", "nada más", "ana@gmail.com", "Haziel", sid=OWNER)
+    r = talk(app, "agenda una llamada mañana a las 11 de la mañana", "nada más", "un cuarto de hora", "ana@gmail.com",
+             "Haziel", sid=OWNER)
     assert r.estado == "CONFIRMACION" and "Voy a agendar Llamada el" in r.text, r.text
 
 

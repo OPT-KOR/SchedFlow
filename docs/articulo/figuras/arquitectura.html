@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Arquitectura SchedFlow</title>
+<style>
+html,body{margin:0;background:#fff}
+svg{display:block;font-family:"Segoe UI",system-ui,sans-serif}
+.c{text-anchor:middle}
+.t{font-size:31px;font-weight:700;fill:#1c1917}
+.s{font-size:20px;fill:#44403c}
+.lab{font-size:19px;font-weight:700}
+.ch{font-size:20px;font-weight:700;fill:#134e4a}
+.cs{font-size:16px;fill:#44403c}
+.num{font-size:42px;font-weight:800}
+.nl{font-size:17px;fill:#44403c}
+</style></head><body>
+<svg width="1800" height="870" viewBox="0 0 1800 870" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#44403c"/></marker>
+  <marker id="arG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#15803d"/></marker>
+  <marker id="arR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#dc2626"/></marker>
+  <linearGradient id="gU" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eff6ff"/><stop offset="1" stop-color="#dbeafe"/></linearGradient>
+  <linearGradient id="gL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f3ff"/><stop offset="1" stop-color="#ede9fe"/></linearGradient>
+  <linearGradient id="gV" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0fdfa"/><stop offset="1" stop-color="#ccfbf1"/></linearGradient>
+  <linearGradient id="gA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbeb"/><stop offset="1" stop-color="#fef3c7"/></linearGradient>
+  <linearGradient id="gP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0fdf4"/><stop offset="1" stop-color="#dcfce7"/></linearGradient>
+  <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000" flood-opacity=".13"/></filter>
+</defs>
+
+<!-- título -->
+<text x="900" y="52" class="c t" style="font-size:40px">SchedFlow: el LLM propone, el autómata dispone</text>
+
+<!-- zonas -->
+<rect x="392" y="218" width="286" height="630" rx="20" fill="#faf5ff" stroke="#c4b5fd" stroke-width="2" stroke-dasharray="9 7"/>
+<rect x="757" y="218" width="1023" height="630" rx="20" fill="#f0fdfa" stroke="#5eead4" stroke-width="2" stroke-dasharray="9 7"/>
+<text x="535" y="822" class="c lab" fill="#6d28d9" style="font-size:22px">PROPONE</text>
+<text x="1268" y="822" class="c lab" fill="#0f766e" style="font-size:22px">VALIDA · AUTORIZA · EJECUTA</text>
+
+<!-- regresos al usuario -->
+<path d="M1630 238 V100 H145 V228" fill="none" stroke="#15803d" stroke-width="4" stroke-dasharray="12 8" marker-end="url(#arG)"/>
+<rect x="770" y="80" width="260" height="40" rx="20" fill="#fff" stroke="#15803d" stroke-width="2"/>
+<text x="900" y="108" class="c lab" fill="#15803d" style="font-size:21px">✔ resultado al usuario</text>
+<path d="M900 238 V165 H200 V228" fill="none" stroke="#dc2626" stroke-width="4" stroke-dasharray="12 8" marker-end="url(#arR)"/>
+<rect x="400" y="145" width="290" height="40" rx="20" fill="#fff" stroke="#dc2626" stroke-width="2"/>
+<text x="545" y="173" class="c lab" fill="#dc2626" style="font-size:21px">✘ rechazo o aclaración</text>
+
+<!-- tarjetas -->
+<g filter="url(#sh)">
+  <rect x="45"   y="238" width="250" height="240" rx="18" fill="url(#gU)" stroke="#2563eb" stroke-width="3"/>
+  <rect x="410"  y="238" width="250" height="240" rx="18" fill="url(#gL)" stroke="#7c3aed" stroke-width="3"/>
+  <rect x="775"  y="238" width="250" height="240" rx="18" fill="url(#gV)" stroke="#0f766e" stroke-width="3"/>
+  <rect x="1140" y="238" width="250" height="240" rx="18" fill="url(#gA)" stroke="#d97706" stroke-width="3"/>
+  <rect x="1505" y="238" width="250" height="240" rx="18" fill="url(#gP)" stroke="#15803d" stroke-width="3"/>
+</g>
+<g font-size="22" font-weight="800" fill="#fff" text-anchor="middle">
+  <circle cx="52" cy="245" r="22" fill="#2563eb"/><text x="52" y="253">1</text>
+  <circle cx="417" cy="245" r="22" fill="#7c3aed"/><text x="417" y="253">2</text>
+  <circle cx="782" cy="245" r="22" fill="#0f766e"/><text x="782" y="253">3</text>
+  <circle cx="1147" cy="245" r="22" fill="#d97706"/><text x="1147" y="253">4</text>
+  <circle cx="1512" cy="245" r="22" fill="#15803d"/><text x="1512" y="253">5</text>
+</g>
+
+<!-- íconos (escalados) -->
+<g transform="translate(112,262) scale(1.35)" stroke="#2563eb" stroke-width="3" fill="none" stroke-linecap="round">
+  <circle cx="22" cy="18" r="11" fill="#bfdbfe"/><path d="M2 58 C2 40 42 40 42 58" fill="#bfdbfe"/>
+  <path d="M50 6 h28 a6 6 0 0 1 6 6 v14 a6 6 0 0 1 -6 6 h-16 l-8 8 v-8 h-4 a6 6 0 0 1 -6 -6 v-14 a6 6 0 0 1 6 -6z" fill="#fff"/>
+  <circle cx="60" cy="19" r="1.5" fill="#2563eb"/><circle cx="67" cy="19" r="1.5" fill="#2563eb"/><circle cx="74" cy="19" r="1.5" fill="#2563eb"/>
+</g>
+<g transform="translate(492,262) scale(1.35)" stroke="#7c3aed" stroke-width="3" fill="none" stroke-linecap="round">
+  <rect x="12" y="10" width="40" height="40" rx="7" fill="#ddd6fe"/>
+  <path d="M22 4v6M32 4v6M42 4v6M22 50v6M32 50v6M42 50v6M6 20h6M6 30h6M6 40h6M52 20h6M52 30h6M52 40h6"/>
+  <text x="32" y="37" font-size="16" font-weight="800" fill="#7c3aed" stroke="none" text-anchor="middle">IA</text>
+</g>
+<g transform="translate(857,258) scale(1.35)" stroke="#0f766e" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M32 4 L56 13 V32 C56 47 45 56 32 61 C19 56 8 47 8 32 V13 Z" fill="#99f6e4"/><path d="M20 32 l9 9 l16 -18" stroke-width="4.5"/>
+</g>
+<g transform="translate(1222,262) scale(1.35)" stroke="#d97706" stroke-width="3" fill="none" stroke-linecap="round">
+  <path d="M32 2 v10"/><circle cx="32" cy="3" r="3" fill="#d97706"/>
+  <rect x="10" y="12" width="44" height="36" rx="9" fill="#fde68a"/>
+  <circle cx="24" cy="29" r="4" fill="#d97706"/><circle cx="40" cy="29" r="4" fill="#d97706"/>
+  <path d="M24 40 h16"/><path d="M4 26v8M60 26v8"/><path d="M20 48 v8 M44 48 v8"/>
+</g>
+<g transform="translate(1569,264) scale(1.35)" stroke="#15803d" stroke-width="3" fill="none">
+  <ellipse cx="24" cy="10" rx="20" ry="7" fill="#bbf7d0"/>
+  <path d="M4 10 v36 c0 4 9 7 20 7 s20 -3 20 -7 v-36" fill="#bbf7d0"/>
+  <path d="M4 22 c0 4 9 7 20 7 s20 -3 20 -7 M4 34 c0 4 9 7 20 7 s20 -3 20 -7"/>
+  <rect x="52" y="18" width="38" height="36" rx="5" fill="#fff"/><path d="M52 28 h38 M61 13 v9 M81 13 v9"/>
+</g>
+
+<!-- textos de tarjetas -->
+<text x="170"  y="400" class="c t">Usuario</text><text x="170"  y="436" class="c s">escribe como quiera</text>
+<text x="535"  y="400" class="c t">LLM local</text><text x="535"  y="436" class="c s">traduce a SFL</text>
+<text x="900"  y="400" class="c t">Validador</text><text x="900"  y="436" class="c s">AFD + reglas</text>
+<text x="1265" y="400" class="c t">Agente</text><text x="1265" y="436" class="c s">pide el «sí»</text>
+<text x="1630" y="400" class="c t">Proyecto</text><text x="1630" y="436" class="c s">guarda la cita</text>
+
+<!-- flechas principales -->
+<g stroke="#44403c" stroke-width="4" marker-end="url(#ar)">
+  <line x1="300" y1="358" x2="400" y2="358"/><line x1="665" y1="358" x2="765" y2="358"/>
+  <line x1="1030" y1="358" x2="1130" y2="358"/><line x1="1395" y1="358" x2="1495" y2="358"/>
+</g>
+<g class="lab" text-anchor="middle" style="font-size:18px">
+  <text x="350" y="340" fill="#2563eb">texto</text>
+  <text x="715" y="340" fill="#7c3aed">SFL</text>
+  <text x="1080" y="340" fill="#0f766e">válida</text>
+  <text x="1445" y="340" fill="#d97706">tras «sí»</text>
+</g>
+
+<!-- respaldo -->
+<g transform="translate(410,512)">
+  <rect width="250" height="92" rx="14" fill="#fff" stroke="#a78bfa" stroke-width="2"/>
+  <text x="125" y="38" class="c lab" fill="#6d28d9" style="font-size:20px">Si falla:</text>
+  <text x="125" y="70" class="c s" style="font-size:18px">responde el AFD</text>
+</g>
+
+<!-- autómatas -->
+<g>
+  <g transform="translate(775,512)"><rect width="184" height="92" rx="14" fill="#fff" stroke="#5eead4" stroke-width="2"/><text x="92" y="40" class="c ch">Lexer</text><text x="92" y="70" class="c cs">tokens</text></g>
+  <g transform="translate(974,512)"><rect width="184" height="92" rx="14" fill="#fff" stroke="#5eead4" stroke-width="2"/><text x="92" y="40" class="c ch">AFD</text><text x="92" y="70" class="c cs">47 estados</text></g>
+  <g transform="translate(1173,512)"><rect width="184" height="92" rx="14" fill="#fff" stroke="#5eead4" stroke-width="2"/><text x="92" y="40" class="c ch">Validador</text><text x="92" y="70" class="c cs">fecha y datos</text></g>
+  <g transform="translate(1372,512)"><rect width="184" height="92" rx="14" fill="#fff" stroke="#5eead4" stroke-width="2"/><text x="92" y="40" class="c ch">FSM</text><text x="92" y="70" class="c cs">diálogo y «sí»</text></g>
+  <g transform="translate(1571,512)"><rect width="184" height="92" rx="14" fill="#fff" stroke="#5eead4" stroke-width="2"/><text x="92" y="40" class="c ch">Política</text><text x="92" y="70" class="c cs">1 permiso, 1 uso</text></g>
+</g>
+
+<!-- resultados (20 pruebas con el modelo real) -->
+<g transform="translate(775,638)">
+  <rect width="980" height="140" rx="16" fill="#fff" stroke="#d6d3d1" stroke-width="2"/>
+  <text x="490" y="30" class="c nl" style="font-weight:700;letter-spacing:1px">20 PRUEBAS CON EL MODELO REAL</text>
+  <text x="122" y="88" class="c num" fill="#0f766e">90 %</text><text x="122" y="118" class="c nl">interpretación</text>
+  <text x="367" y="88" class="c num" fill="#15803d">100 %</text><text x="367" y="118" class="c nl">acciones</text>
+  <text x="612" y="88" class="c num" fill="#15803d">100 %</text><text x="612" y="118" class="c nl">rechazos</text>
+  <text x="857" y="88" class="c num" fill="#dc2626">0</text><text x="857" y="118" class="c nl">escrituras sin «sí»</text>
+</g>
+<g transform="translate(410,638)">
+  <rect width="250" height="140" rx="16" fill="#fff" stroke="#d6d3d1" stroke-width="2"/>
+  <text x="125" y="88" class="c num" fill="#7c3aed">0,57 s</text><text x="125" y="118" class="c nl">mediana por llamada</text>
+  <text x="125" y="30" class="c nl" style="font-weight:700;letter-spacing:1px">QWEN3 8B</text>
+</g>
+</svg>
+</body></html>

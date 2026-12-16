@@ -1,14 +1,14 @@
 {
   "name": "jarvis-schedflow",
   "productName": "Jarvis",
-  "version": "1.0.0",
-  "description": "SchedFlow — asistente de citas por voz (100 % local)",
-  "author": "Equipo 1 BTS · ITESI",
+  "version": "1.2.0",
+  "description": "SchedFlow — asistente de agenda por voz (100 % local)",
+  "author": "Equipo OPT-KOR · ITESI",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "node write-root.js && electron-builder --win portable dir"
+    "dist": "node get-uv.js && electron-builder --win nsis"
   },
   "devDependencies": {
     "electron": "33.2.1",
@@ -22,21 +22,37 @@
     },
     "files": [
       "main.js",
+      "setup.js",
+      "preload.js",
       "splash.html",
       "icon.png"
     ],
     "extraResources": [
-      {
-        "from": "root.txt",
-        "to": "root.txt"
-      }
+      { "from": "bin/uv.exe", "to": "bin/uv.exe" },
+      { "from": "../schedflow", "to": "app-src/schedflow", "filter": ["**/*.py", "**/*.sql", "**/*.json"] },
+      { "from": "../web", "to": "app-src/web" },
+      { "from": "../config", "to": "app-src/config", "filter": ["*.ejemplo.json"] },
+      { "from": "../models", "to": "app-src/models" },
+      { "from": "../voices", "to": "app-src/voices", "filter": ["es_MX-ald-medium.onnx", "es_MX-ald-medium.onnx.json",
+                                                          "kokoro/kokoro-v1.0.onnx", "kokoro/voices-v1.0.bin"] },
+      { "from": "../requirements.txt", "to": "app-src/requirements.txt" },
+      { "from": "../requirements-voice.txt", "to": "app-src/requirements-voice.txt" },
+      { "from": "../requirements-google.txt", "to": "app-src/requirements-google.txt" }
     ],
     "win": {
       "icon": "icon.png",
       "signAndEditExecutable": false
     },
-    "portable": {
-      "artifactName": "Jarvis-SchedFlow.exe"
+    "nsis": {
+      "artifactName": "Jarvis-SchedFlow-Setup.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Jarvis",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
     }
   },
   "allowScripts": {

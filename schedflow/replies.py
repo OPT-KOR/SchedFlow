@@ -10,6 +10,8 @@ ERRORES = {
     "servicio_ambiguo": "Encontré varios servicios que encajan; dime cuál exactamente.",
     "servicio_desconocido": "No reconocí ese servicio.",
     "fecha_pasada": "Esa fecha ya pasó.",
+    "hora_pasada": "Esa hora de hoy ya pasó.",
+    "duracion_invalida": "No entendí cuánto dura; dime algo como «una hora» o «45 minutos».",
     "fecha_lejana": "Esa fecha queda demasiado lejos para agendar.",
     "fecha_rango": "Necesito un día concreto, no un periodo.",
     "fecha_formato": "No pude leer la fecha.",
@@ -17,13 +19,14 @@ ERRORES = {
     "fecha_no_entendida": "No entendí la fecha.",
     "hora_formato": "No pude leer la hora.",
     "hora_no_entendida": "No entendí la hora.",
-    "nombre_invalido": "Ese nombre no parece válido (sólo letras, de 2 a 60 caracteres).",
+    "nombre_invalido": "Ese nombre no parece válido; dime sólo el nombre, sin números.",
     "nombre_no_entendido": "No entendí el nombre.",
-    "correo_invalido": "Ese correo no parece válido (ejemplo: ana@correo.com).",
+    "correo_invalido": "Ese correo no parece válido; revísalo, por favor.",
     "telefono_invalido": "Ese teléfono no es válido (10 dígitos).",
     "identificador_invalido": "Necesito tu correo o tu teléfono (10 dígitos) para encontrar tus citas.",
     "cita_no_entendida": "No supe cuál cita elegiste; responde con el número.",
     "titulo_invalido": "No entendí qué anotar.",
+    "vence_no_entendida": "No entendí para cuándo.",
     "titulo_sin_contenido": "No entendí qué anotar.",
     "titulo_no_entendido": "¿Cuál es el título de la tarea?",
     "no_entendi_dato": "No entendí ese dato.",
@@ -43,19 +46,19 @@ def etiqueta_cita(servicio: str, notas: str | None) -> str:
 
 PREGUNTAS = {
     "servicio": lambda c: "¿Qué quieres agendar? " + c["lista_servicios"],
-    "fecha": lambda c: "¿Para qué día? (por ejemplo: mañana, el viernes, 20 de noviembre)",
-    "hora": lambda c: c.get("sugerencia_hora") or "¿A qué hora? (por ejemplo: 5 pm, 10:30)",
+    "fecha": lambda c: "¿Para qué día?",
+    "hora": lambda c: c.get("sugerencia_hora") or "¿A qué hora?",
     "nombre": lambda c: "¿A nombre de quién agendo?",
     "correo": lambda c: "¿Cuál es tu correo para enviarte la confirmación?",
     "telefono": lambda c: "¿Cuál es tu teléfono de contacto (10 dígitos)?",
     "identificador": lambda c: "Para encontrar tus citas dime tu correo o tu teléfono (el que usaste al agendar).",
     "cita_id": lambda c: c["lista_citas"],
-    "titulo": lambda c: "¿Cuál es la tarea? Dime qué anoto (por ejemplo: comprar guantes, llamar al proveedor).",
-    "motivo": lambda c: f"¿De qué es {c.get('el_servicio', 'la cita')}? (por ejemplo: con el dentista, revisar el "
-                        f"proyecto con Luis; o di «nada más» si no quieres ponerle nombre)",
-    "objetivo": lambda c: "¿Qué despejo? (por ejemplo: «despeja mañana», «despeja mis tareas»)",
-    "cambio": lambda c: "¿Qué le cambio? Dime la nueva fecha («para el viernes»), el nuevo nombre («que diga comprar "
-                        "leche») o «sin fecha».",
+    "titulo": lambda c: "¿Qué anoto?",
+    "vence": lambda c: "¿Para cuándo es? Si no tiene fecha límite, dime «sin fecha».",
+    "motivo": lambda c: f"¿De qué es {c.get('el_servicio', 'la cita')}?",
+    "duracion": lambda c: f"¿Cuánto va a durar, más o menos? Si no sabes, le aparto {c.get('dur_tipica', 'lo normal')}.",
+    "objetivo": lambda c: "¿Qué despejo, un día de tu agenda o tus tareas?",
+    "cambio": lambda c: "¿Qué le cambio, la fecha o el nombre?",
     "tarea_ids": lambda c: c["lista_tareas"] + "\n¿Cuál borro? Dime el número (o «todas»).",
 }
 
@@ -83,6 +86,8 @@ def alternativas(slots: list[dict], con_recurso: bool = True) -> str:
                      + (f" con {s['recurso']}" if con_recurso else "") for i, s in enumerate(slots, 1))
 
 
+AYUDA_CORTA = ("Puedo agendar, mover o cancelar tus citas, decirte qué tienes en tu agenda, y anotar y organizar tus "
+               "tareas. También te digo la hora y cambio mi voz. Escribe /ayuda para ver los comandos.")
 AYUDA = ("Puedo ayudarte a: agendar una cita, reprogramarla, cancelarla, ver tu agenda y tu disponibilidad, "
          "apuntarte en lista de espera; guardar, listar, completar o borrar tareas; decirte la hora, y cambiar mi voz "
          "o mi velocidad («habla más despacio»). Si me equivoco en un dato, dime «corrige el correo» (o el nombre, la "

@@ -108,7 +108,9 @@ def test_two_requests_in_one_sentence():
              sid=OWNER)
     assert r.flujo == "agendar"
     r = talk(app, "ana@gmail.com", "Ana López", "sí", sid=OWNER)
-    assert "Listo" in r.text and "Ahora lo otro que me pediste" in r.text and "comprar útiles" in r.text
+    assert "Listo" in r.text and "Ahora lo otro que me pediste" in r.text and "¿Para cuándo es?" in r.text
+    r = talk(app, "sin fecha", sid=OWNER)                     # la tarea pregunta su vencimiento
+    assert "comprar útiles" in r.text
 
 
 def test_corrector_long_words_can_change_first_sound():

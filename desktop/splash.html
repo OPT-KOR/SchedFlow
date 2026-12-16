@@ -8,7 +8,7 @@
     font: 14px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; -webkit-app-region: drag; }
   body { display: grid; place-items: center;
     background: radial-gradient(ellipse at 50% 45%, #0a1230 0%, #040817 45%, #02040a 80%); }
-  .ring { width: 140px; height: 140px; border-radius: 50%; margin: 0 auto 26px; position: relative; }
+  .ring { width: 120px; height: 120px; border-radius: 50%; margin: 0 auto 22px; position: relative; }
   .ring i { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(79,125,255,.55);
     box-shadow: 0 0 18px rgba(79,125,255,.45), inset 0 0 18px rgba(79,125,255,.25); animation: spin 3s linear infinite; }
   .ring i:nth-child(2) { transform: rotateX(70deg); border-color: rgba(34,211,238,.5); animation-duration: 4.2s; }
@@ -17,6 +17,24 @@
   h1 { text-align: center; font-weight: 600; letter-spacing: .3em; margin: 0; font-size: 18px; }
   p { text-align: center; color: #7d8db3; margin: 8px 0 0; min-height: 1.4em; }
   p.err { color: #f97066; max-width: 520px; white-space: pre-wrap; }
+
+  /* preparación de la primera ejecución */
+  #setup { display: none; width: 560px; margin-top: 22px; }
+  #setup .intro { color: #b9c6e6; text-align: center; margin: 0 0 16px; line-height: 1.45; }
+  .st { display: grid; grid-template-columns: 26px 1fr; gap: 2px 10px; padding: 9px 12px; border-radius: 10px;
+    background: rgba(255,255,255,.03); margin-bottom: 6px; }
+  .st .ic { grid-row: span 2; font-size: 16px; line-height: 20px; text-align: center; color: #4b587a; }
+  .st .lb { font-weight: 600; color: #dfe7ff; }
+  .st .dt { color: #7d8db3; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .st .bar { grid-column: 2; height: 4px; border-radius: 2px; background: rgba(255,255,255,.07); margin-top: 6px; display: none; }
+  .st .bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg,#4f7dff,#22d3ee); transition: width .3s; }
+  .st.run .ic { color: #4f7dff; animation: pulse 1s ease-in-out infinite; }
+  .st.ok .ic { color: #34d399; } .st.warn .ic { color: #fbbf24; } .st.err .ic { color: #f97066; }
+  .st.run .bar.on { display: block; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .btns { display: none; gap: 10px; justify-content: center; margin-top: 14px; -webkit-app-region: no-drag; }
+  button { font: inherit; border: 1px solid #2c3a66; background: #0e1838; color: #e6eeff; border-radius: 8px; padding: 8px 16px; cursor: pointer; }
+  button.pri { background: #3b5bdb; border-color: #3b5bdb; }
 </style>
 </head>
 <body>
@@ -24,6 +42,52 @@
     <div class="ring"><i></i><i></i><i></i></div>
     <h1>JARVIS</h1>
     <p id="msg">Iniciando…</p>
+    <div id="setup">
+      <p class="intro" id="intro">Preparando Jarvis en esta computadora.<br>Se descargan Python, el modelo de lenguaje y la voz:
+        puede tardar varios minutos según tu internet. Sólo pasa la primera vez.</p>
+      <div id="steps"></div>
+      <div class="btns" id="btns"><button class="pri" id="retry">Reintentar</button><button id="openlog">Ver registro</button></div>
+    </div>
   </div>
+<script>
+  const ICON = { wait: "○", run: "●", ok: "✓", warn: "!", err: "✕" };
+  const ORDER = ["python", "deps", "ollama", "model", "voice", "config"];
+  const LABEL = { python: "Python", deps: "Librerías de SchedFlow", ollama: "Ollama (motor del modelo)",
+                  model: "Modelo de lenguaje Qwen3", voice: "Reconocimiento de voz", config: "Configuración" };
+  function row(id) {
+    let el = document.getElementById("st-" + id);
+    if (!el) {
+      el = document.createElement("div"); el.id = "st-" + id; el.className = "st wait";
+      el.innerHTML = '<span class="ic"></span><span class="lb"></span><span class="dt"></span><div class="bar"><i></i></div>';
+      document.getElementById("steps").appendChild(el);
+    }
+    return el;
+  }
+  window.setupShow = ({ first }) => {
+    document.getElementById("setup").style.display = "block";
+    document.getElementById("btns").style.display = "none";
+    document.getElementById("msg").textContent = first ? "Primera ejecución" : "Completando la instalación";
+    document.getElementById("msg").className = "";
+    ORDER.forEach((id) => { const r = row(id); r.className = "st wait"; r.querySelector(".ic").textContent = ICON.wait;
+      r.querySelector(".lb").textContent = LABEL[id]; r.querySelector(".dt").textContent = "en espera"; });
+  };
+  window.setupStep = ({ id, state, label, detail, progress }) => {
+    const r = row(id); r.className = "st " + state;
+    r.querySelector(".ic").textContent = ICON[state] || "•";
+    if (label) r.querySelector(".lb").textContent = label;
+    r.querySelector(".dt").textContent = detail || (state === "run" ? "trabajando…" : "");
+    const bar = r.querySelector(".bar");
+    bar.classList.toggle("on", typeof progress === "number");
+    if (typeof progress === "number") bar.querySelector("i").style.width = Math.round(progress * 100) + "%";
+  };
+  window.setupFailed = ({ message }) => {
+    const m = document.getElementById("msg");
+    m.textContent = "No se pudo terminar: " + message + "\nRevisa tu conexión a internet y pulsa «Reintentar».";
+    m.className = "err";
+    document.getElementById("btns").style.display = "flex";
+  };
+  document.getElementById("retry").onclick = () => { if (window.jarvis) window.jarvis.retry(); };
+  document.getElementById("openlog").onclick = () => { if (window.jarvis) window.jarvis.openLog(); };
+</script>
 </body>
 </html>
