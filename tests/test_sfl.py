@@ -131,8 +131,9 @@ def test_escritura_exige_confirmacion():
     a = _agente('AGENDAR CITA SERVICIO "Reunión" FECHA 2026-11-27 HORA 16:00')
     r = a.agent.handle("web-1", "ocupo juntarme el viernes a las 4 de la tarde")
     assert r.trace["sfl"]["decision"] == "EJECUTAR" and "crear_cita" not in _herramientas(r)
-    respuestas = {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Ana López", "PEDIR_MOTIVO": "revisar avances"}
-    for _ in range(4):                               # contesta lo que se pregunte, en el orden que sea
+    respuestas = {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Ana López", "PEDIR_MOTIVO": "revisar avances",
+                  "PEDIR_DURACION": "una hora"}
+    for _ in range(5):                               # contesta lo que se pregunte, en el orden que sea
         if r.estado not in respuestas:
             break
         r = a.agent.handle("web-1", respuestas[r.estado])
@@ -270,7 +271,8 @@ def test_mover_una_tarea_no_se_vuelve_reprogramar_cita():
 def test_corregir_nombre_en_la_misma_frase():
     a = _agente("ACLARAR AMBIGUO")
     r = a.agent.handle("app-cn", "agenda una cita el jueves a las diez para revisar el avance")
-    respuestas = {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Carlos Mendoza", "PEDIR_MOTIVO": "revisar"}
+    respuestas = {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Carlos Mendoza", "PEDIR_MOTIVO": "revisar",
+                  "PEDIR_DURACION": "media hora"}
     while r.estado in respuestas:
         r = a.agent.handle("app-cn", respuestas[r.estado])
     assert r.estado == "CONFIRMACION"
@@ -283,7 +285,8 @@ def test_cancelar_mi_reunion_filtra_por_servicio():
     for msg in ("agenda una llamada el martes a las 11 para hablar con Sofía",
                 "agenda una reunión el martes a las 4 de la tarde para ver el avance"):
         r = a.agent.handle("app-cr", msg)
-        respuestas = {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Ana López", "PEDIR_MOTIVO": "revisar"}
+        respuestas = {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Ana López", "PEDIR_MOTIVO": "revisar",
+                      "PEDIR_DURACION": "una hora"}
         while r.estado in respuestas:
             r = a.agent.handle("app-cr", respuestas[r.estado])
         assert "crear_cita" in _herramientas(a.agent.handle("app-cr", "sí"))
@@ -297,7 +300,7 @@ def test_asistente_contesta_con_los_datos():
     h = lambda m: a.agent.handle("app-asis", m)                # noqa: E731
     for m in ("/tarea resumen", "/tarea barrer", "/tarea entregar reporte @viernes"):
         h(m)
-    for m in ("agenda una reunión el jueves a las 10 para ver el avance", "ana@correo.com", "Ana López", "sí"):
+    for m in ("agenda una reunión el jueves a las 10 para ver el avance", "una hora", "ana@correo.com", "Ana López", "sí"):
         h(m)
     assert h("a qué hora es mi reunión").text.startswith("Tu próxima reunión es el jueves 26 de noviembre, 10:00 am")
     assert h("cuándo es mi próxima llamada").text.startswith("No tienes ninguna llamada próxima")
@@ -390,7 +393,7 @@ def test_sin_dia_ni_hora_pregunta_las_dos_cosas_juntas():
 
 def test_fuera_de_horario_dice_hasta_que_hora_se_atiende():
     a = _agente("ACLARAR AMBIGUO")
-    for t in ["agenda una llamada hoy a las 8 de la noche para hablar con Luis", "hablar con Luis",
+    for t in ["agenda una llamada hoy a las 8 de la noche para hablar con Luis", "hablar con Luis", "15 minutos",
               "ana@correo.com", "Ana López", "sí"]:
         r = a.agent.handle("app-fh", t)
     assert r.text.startswith("A las 8:00 pm ya es fuera de horario: hoy se atiende hasta las")
@@ -418,8 +421,8 @@ def test_ya_empece_es_en_progreso_no_hecha():
 
 def _agendar(a, sid, frase):
     r = a.agent.handle(sid, frase)
-    while r.estado in ("PEDIR_CORREO", "PEDIR_NOMBRE"):
-        r = a.agent.handle(sid, "ana@correo.com" if r.estado == "PEDIR_CORREO" else "Ana López")
+    while r.estado in ("PEDIR_CORREO", "PEDIR_NOMBRE", "PEDIR_DURACION"):
+        r = a.agent.handle(sid, {"PEDIR_CORREO": "ana@correo.com", "PEDIR_NOMBRE": "Ana López"}.get(r.estado, "no sé"))
     return a.agent.handle(sid, "sí")
 
 

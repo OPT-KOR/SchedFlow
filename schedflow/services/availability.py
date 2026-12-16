@@ -136,10 +136,11 @@ class Availability:
         return (cands[0] if cands else None), r.calendar_ok
 
     def buscar_horarios(self, servicio_id: int, desde: date, n: int = 5, recurso_id: int | None = None,
-                        max_days: int = 14, hora_desde: str = "00:00", hora_hasta: str = "24:00") -> SlotResult:
+                        max_days: int = 14, hora_desde: str = "00:00", hora_hasta: str = "24:00",
+                        dur_min: int | None = None) -> SlotResult:
         out = SlotResult()
         for k in range(max_days + 1):
-            r = self.free_slots(servicio_id, desde + timedelta(days=k), recurso_id, hora_desde, hora_hasta)
+            r = self.free_slots(servicio_id, desde + timedelta(days=k), recurso_id, hora_desde, hora_hasta, dur_min=dur_min)
             out.calendar_ok &= r.calendar_ok
             out.slots += r.slots
             if len(out.slots) >= n:

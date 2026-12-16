@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from ..db.database import Database
 from ..integrations.calendar import CalendarBackend, CalendarError
@@ -46,6 +46,7 @@ class BookingService:
             return None
         loc = from_utc_iso(r["inicio_utc"], self.tz)
         r.update(fecha=loc.date().isoformat(), hora=loc.strftime("%H:%M"), cuando=fmt_dt(loc),
+                 hora_fin=from_utc_iso(r["fin_utc"], self.tz).strftime("%H:%M"),
                  servicio_nombre=r["servicio"], cliente_nombre=r["cliente"])
         return r
 
@@ -66,6 +67,12 @@ class BookingService:
         if row:
             return row["id"]
         return self.db.insert("clientes", nombre=nombre, correo=correo, telefono=telefono)
+
+    @staticmethod
+    def duracion(c: dict) -> int:
+        """Minutos que dura una cita guardada (fin − inicio)."""
+        a, b = (datetime.strptime(c[k], FMT) for k in ("inicio_utc", "fin_utc"))
+        return int((b - a).total_seconds() // 60)
 
     def _sync_create(self, cita_id: int) -> None:
         c = self.full(cita_id)
@@ -90,10 +97,12 @@ class BookingService:
     # ------------------------------------------------------------ crear
     def crear_cita(self, nombre: str, servicio_id: int, fecha: date, hora: str, correo: str | None = None,
                    telefono: str | None = None, recurso_id: int | None = None, notas: str | None = None,
-                   serie_id: int | None = None, enviar_correo: bool = True) -> dict:
-        slot, cal_ok = self.av.find_slot(servicio_id, fecha, hora, recurso_id)
+                   serie_id: int | None = None, enviar_correo: bool = True, duracion_min: int | None = None) -> dict:
+        """duracion_min: lo que dijo el usuario («una hora y media»); si no, la duración típica del servicio.
+        La cita (y el evento de Google o el local) va de la hora de inicio a inicio + duración."""
+        slot, cal_ok = self.av.find_slot(servicio_id, fecha, hora, recurso_id, dur_min=duracion_min)
         if not slot:
-            raise NoDisponible(self.av.buscar_horarios(servicio_id, fecha, 5, recurso_id).slots)
+            raise NoDisponible(self.av.buscar_horarios(servicio_id, fecha, 5, recurso_id, dur_min=duracion_min).slots)
         try:
             with self.db.tx():
                 cid = self._upsert_cliente(nombre, correo, telefono)
@@ -101,7 +110,7 @@ class BookingService:
                                          inicio_utc=slot.inicio_utc, fin_utc=slot.fin_utc, notas=notas, serie_id=serie_id)
         except sqlite3.IntegrityError as e:
             if "cita_traslapada" in str(e):
-                raise NoDisponible(self.av.buscar_horarios(servicio_id, fecha, 5, recurso_id).slots) from e
+                raise NoDisponible(self.av.buscar_horarios(servicio_id, fecha, 5, recurso_id, dur_min=duracion_min).slots) from e
             raise
         self._sync_create(cita_id)
         c = self.full(cita_id)
@@ -112,7 +121,8 @@ class BookingService:
 
     def crear_cita_recurrente(self, nombre: str, servicio_id: int, fechas: list[date], hora: str,
                               correo: str | None = None, telefono: str | None = None,
-                              recurso_id: int | None = None, regla: dict | None = None) -> dict:
+                              recurso_id: int | None = None, regla: dict | None = None,
+                              duracion_min: int | None = None) -> dict:
         with self.db.tx():
             cid = self._upsert_cliente(nombre, correo, telefono)
             serie = self.db.insert("citas_recurrentes", cliente_id=cid, servicio_id=servicio_id,
@@ -121,7 +131,7 @@ class BookingService:
         for d in fechas:
             try:
                 creadas.append(self.crear_cita(nombre, servicio_id, d, hora, correo, telefono, recurso_id,
-                                               serie_id=serie, enviar_correo=False))
+                                               serie_id=serie, enviar_correo=False, duracion_min=duracion_min))
             except NoDisponible:
                 omitidas.append(d.isoformat())
         if creadas and correo:
@@ -135,10 +145,11 @@ class BookingService:
         c = self.full(cita_id)
         if not c or c["estado"] != "agendada":
             raise BookingError("cita_no_reprogramable")
+        dur = self.duracion(c)                                # se mueve con la misma duración que tenía
         slot, _ = self.av.find_slot(c["servicio_id"], fecha, hora, None, prefer_resource=c["recurso_id"],
-                                    ignore_cita_id=cita_id)
+                                    ignore_cita_id=cita_id, dur_min=dur)
         if not slot:
-            raise NoDisponible(self.av.buscar_horarios(c["servicio_id"], fecha, 5).slots)
+            raise NoDisponible(self.av.buscar_horarios(c["servicio_id"], fecha, 5, dur_min=dur).slots)
         old_resource = self.catalog.recurso(c["recurso_id"])
         try:
             with self.db.tx():
@@ -148,7 +159,7 @@ class BookingService:
                     (slot.inicio_utc, slot.fin_utc, slot.recurso_id, cita_id))
         except sqlite3.IntegrityError as e:
             if "cita_traslapada" in str(e):
-                raise NoDisponible(self.av.buscar_horarios(c["servicio_id"], fecha, 5).slots) from e
+                raise NoDisponible(self.av.buscar_horarios(c["servicio_id"], fecha, 5, dur_min=dur).slots) from e
             raise
         new = self.full(cita_id)
         try:

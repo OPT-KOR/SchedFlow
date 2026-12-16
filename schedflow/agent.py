@@ -18,6 +18,7 @@ from . import replies as R
 from .automata.arbiter import Decision, LLMVerdict, arbitrate
 from .automata.commands import Command, CommandError, parse_command
 from .automata.corrector import Corrector, levenshtein, phonetic
+from .automata.duracion import NO_SE_RE, parse_duracion, quitar_duracion
 from .automata.formats import validate_date, validate_email, validate_name, validate_phone, validate_time, validate_title
 from .automata.fsm import FINALS, TASK_ALIASES, TASK_EVENTS, FlowFSM, build_flows
 from .automata.intent import INFO_INTENTS, Intent, IntentAnalysis, IntentClassifier
@@ -34,8 +35,9 @@ from .llm.instructor import Instructor
 from .services.catalog import Catalog, ServiceMatch
 from .services.clock import Clock
 from .services.availability import Availability
+from .services.booking import BookingService
 from .services.tasks import ESTADO_LABEL, TaskService
-from .timeutil import fmt_date, fmt_hhmm
+from .timeutil import fmt_date, fmt_duracion, fmt_hhmm
 from .integrations.desktop import SEARCH, lookup
 from .tools.registry import ToolRunner
 
@@ -907,6 +909,10 @@ class Agent:
 
     def _continue(self, st: dict, an: Analysis, trace: dict) -> Reply:
         flow, state, intent = st["flujo"], st["estado"], an.afd.intent
+        if state == "PEDIR_DURACION" and NO_SE_RE.search(an.norm) and not parse_duracion(an.norm, preguntada=True):
+            # «no sé» a «¿cuánto dura?» no cancela: se aparta la duración típica de ese tipo de cita
+            st["slots"]["duracion"] = (self.catalog.servicio(st["slots"]["servicio_id"]) or {}).get("duracion_min", 30)
+            return self._advance(st, an)
         if flow == "tarea" and state == "PEDIR_VENCE" and not an.trans.dates and SIN_FECHA_RE.search(an.norm):
             st["slots"]["vence"] = "-"                 # «¿para cuándo?» → «no» = sin fecha (no cancela la tarea)
             return self._advance(st, an)
@@ -1203,6 +1209,20 @@ class Agent:
                 if slots.get("parte_dia") != an.trans.parte_dia:
                     changed.add("parte_dia")
                 slots["parte_dia"] = an.trans.parte_dia
+        # --- duración (agenda genérica): «de 2 horas», «hora y media»; «no sé» = la típica del tipo de cita
+        if "duracion" in wanted:
+            dur = parse_duracion(an.norm, preguntada=awaited == "duracion")
+            if dur is None and awaited == "duracion" and an.bare_number:
+                n = an.bare_number
+                dur = n * 60 if n <= 8 else n                    # «2» → 2 horas · «45» → 45 minutos
+            if dur is None and awaited == "duracion" and NO_SE_RE.search(an.norm) and slots.get("servicio_id"):
+                dur = (self.catalog.servicio(slots["servicio_id"]) or {}).get("duracion_min")
+            self._log_val(st, "duracion", an.norm if awaited == "duracion" else str(dur), dur is not None or awaited != "duracion",
+                          None if dur is not None or awaited != "duracion" else "duracion_invalida")
+            if dur is not None and 5 <= dur <= 720:
+                setv("duracion", dur)
+            elif awaited == "duracion":
+                errs.append(("duracion", "duracion_invalida"))
         # --- tareas a borrar
         if "tarea_ids" in wanted and not slots.get("tarea_ids"):
             ids = self._pick_tasks(an)
@@ -1357,6 +1377,8 @@ class Agent:
             ctx["el_servicio"] = ("el " if normalize(sv).endswith("o") else "la ") + sv.lower()
         if slot == "hora":
             ctx["sugerencia_hora"] = self._hora_hint(st)
+        if slot == "duracion":
+            ctx["dur_tipica"] = fmt_duracion((self.catalog.servicio(st["slots"]["servicio_id"]) or {}).get("duracion_min", 30))
         if slot == "fecha" and st["flujo"] == "agendar" and not st["slots"].get("hora") \
                 and not st["slots"].get("parte_dia") and not st["slots"].get("recurrencia"):
             return "¿Qué día y a qué hora?"          # falta todo: una sola pregunta, no dos seguidas
@@ -1371,7 +1393,7 @@ class Agent:
             from .automata.vocab import PARTE_DIA_RANGOS
             desde, hasta = PARTE_DIA_RANGOS[s["parte_dia"]]
         libre = self._libre_txt(s["servicio_id"], date.fromisoformat(s["fecha"]), s.get("recurso_id"), desde, hasta,
-                                dur=s.get("duracion_min"))
+                                dur=s.get("duracion"))
         return f"¿A qué hora? {libre}" if libre else self._sin_lugar(s)
 
     def _libre_txt(self, servicio_id: int, d: date, recurso_id: int | None = None, desde: str = "00:00",
@@ -1419,7 +1441,7 @@ class Agent:
         desde, hasta = PARTE_DIA_RANGOS[parte] if parte else ("00:00", "24:00")
         for i in range(1, 15):                                   # el siguiente día con lugar (misma franja)
             d = d0 + timedelta(days=i)
-            libre = self._libre_txt(s["servicio_id"], d, s.get("recurso_id"), desde, hasta, dur=s.get("duracion_min"))
+            libre = self._libre_txt(s["servicio_id"], d, s.get("recurso_id"), desde, hasta, dur=s.get("duracion"))
             if libre:
                 return f"{msg} {libre} ¿Qué día te acomoda?"
         return f"{msg} ¿Qué otro día te acomoda?"
@@ -1512,28 +1534,28 @@ class Agent:
     def _precheck(self, st: dict):
         s = st["slots"]
         if st["flujo"] == "agendar":
-            sid, rid, ignore = s["servicio_id"], s.get("recurso_id"), None
-        else:  # reprogramar
+            sid, rid, ignore, dur = s["servicio_id"], s.get("recurso_id"), None, s.get("duracion")
+        else:  # reprogramar: con la duración que ya tiene la cita
             cita = next((c for c in st["citas_cache"] if c["id"] == s["cita_id"]), None)
             cita_full = self.runner.bk.full(s["cita_id"])
-            sid, rid, ignore = cita_full["servicio_id"], None, s["cita_id"]
+            sid, rid, ignore, dur = cita_full["servicio_id"], None, s["cita_id"], self.runner.bk.duracion(cita_full)
             s["servicio_id"], s["servicio"] = sid, cita_full["servicio"]
         slot, _ = self.av.find_slot(sid, date.fromisoformat(s["fecha"]), s["hora"], rid,
                                     prefer_resource=(self.runner.bk.full(ignore)["recurso_id"] if ignore else None),
-                                    ignore_cita_id=ignore)
+                                    ignore_cita_id=ignore, dur_min=dur)
         if slot:
             return True, slot
-        st["alts"] = [a.__dict__ | {} for a in self._alternativas(sid, s["fecha"], s["hora"], rid, ignore)]
+        st["alts"] = [a.__dict__ | {} for a in self._alternativas(sid, s["fecha"], s["hora"], rid, ignore, dur)]
         return False, None
 
-    def _alternativas(self, sid: int, fecha: str, hora: str, rid: int | None, ignore: int | None):
+    def _alternativas(self, sid: int, fecha: str, hora: str, rid: int | None, ignore: int | None, dur: int | None = None):
         d = date.fromisoformat(fecha)
         h = int(hora[:2]) * 60 + int(hora[3:])
-        same = self.av.free_slots(sid, d, rid, ignore_cita_id=ignore).slots
+        same = self.av.free_slots(sid, d, rid, ignore_cita_id=ignore, dur_min=dur).slots
         same.sort(key=lambda x: abs(int(x.hora[:2]) * 60 + int(x.hora[3:]) - h))
         out = same[:3]
         if len(out) < 4:
-            more = self.av.buscar_horarios(sid, d + timedelta(days=1), 4 - len(out), rid).slots
+            more = self.av.buscar_horarios(sid, d + timedelta(days=1), 4 - len(out), rid, dur_min=dur).slots
             out += more
         return out[:4]
 
@@ -1578,6 +1600,12 @@ class Agent:
             contacto = ", ".join(x for x in (s.get("correo"), s.get("telefono")) if x)
             nota = " (entendí la hora como " + fmt_hhmm(s["hora"]) + "; si querías otra, dímela)" if s.get("hora_inferida") else ""
             base = {"nombre": s["nombre"], "servicio_id": s["servicio_id"], "hora": s["hora"], "recurso_id": rid}
+            if s.get("duracion"):
+                base["duracion_min"] = s["duracion"]
+            fin = ""
+            if s.get("duracion"):                              # «de 4:00 pm a 6:00 pm (2 horas)»
+                m = int(s["hora"][:2]) * 60 + int(s["hora"][3:5]) + s["duracion"]
+                fin = f" a las {fmt_hhmm(f'{m // 60 % 24:02d}:{m % 60:02d}')} ({fmt_duracion(s['duracion'])})"
             notas = s.get("motivo") if s.get("motivo") not in (None, "", "-") else None
             que = R.etiqueta_cita(s["servicio"], notas)
             for k in ("correo", "telefono"):
@@ -1591,8 +1619,9 @@ class Agent:
                            f"{nota}: " + ", ".join(fmt_date(date.fromisoformat(f)) for f in fechas) +
                            f", a nombre de {s['nombre']} ({contacto}). Las fechas ocupadas se omitirán. ¿Confirmas? (sí/no)")
                 return "crear_cita_recurrente", base | {"fechas": fechas, "regla": rec}, resumen
-            resumen = (f"Voy a agendar {que}{self._con(rname)} el {fmt_date(date.fromisoformat(s['fecha']))} a las "
-                       f"{fmt_hhmm(s['hora'])}{nota}, a nombre de {s['nombre']} ({contacto}). ¿Confirmas? (sí/no)")
+            desde = f"de las {fmt_hhmm(s['hora'])}{fin}" if fin else f"a las {fmt_hhmm(s['hora'])}"
+            resumen = (f"Voy a agendar {que}{self._con(rname)} el {fmt_date(date.fromisoformat(s['fecha']))} "
+                       f"{desde}{nota}, a nombre de {s['nombre']} ({contacto}). ¿Confirmas? (sí/no)")
             return "crear_cita", base | {"fecha": s["fecha"]} | ({"notas": notas} if notas else {}), resumen
         if flow == "despejar":
             o = s["objetivo"]
@@ -2194,7 +2223,7 @@ class Agent:
         if d is None:
             return None
         libre = self._libre_txt(st["slots"]["servicio_id"], d, st["slots"].get("recurso_id"),
-                                dur=st["slots"].get("duracion_min"))
+                                dur=st["slots"].get("duracion"))
         return libre or f"{self._dia_relativo(d)[:1].upper()}{self._dia_relativo(d)[1:]} ya no tengo lugar."
 
     def _begin_borrar(self, st: dict, an: Analysis, trace: dict) -> Reply:
@@ -2465,7 +2494,7 @@ class Agent:
     def _motivo(self, an: Analysis, whole: bool = False) -> str | None:
         """De qué es la cita. En la frase inicial sólo tras «cita/reunión… con/de/para…»; respondiendo a «¿de qué es?»
         vale el texto entero. Se quitan fechas, horas y muletillas; «nada más» = sin motivo («-»)."""
-        raw = an.text.strip()
+        raw = quitar_duracion(an.text.strip())            # «de 2 horas» es cuánto dura, no de qué es
         raw = re.sub(r"\S+@\S+", " ", raw)              # un correo no es el motivo (se toma como correo aparte)
         if whole:
             if normalize(raw).strip(" .,!¡?¿") in MOTIVO_NONE:
@@ -2478,9 +2507,10 @@ class Agent:
         else:
             def sin_cuando(t: str) -> str:              # «reunión el viernes a las 4 para revisar…»
                 return re.sub(r"\s+", " ", TITLE_TIME_RE.sub(" ", TITLE_DATE_RE.sub(" ", t)))
+            orig = quitar_duracion(an.original) if an.original else None
             m = next((x for x in (MOTIVO_RE.search(raw), MOTIVO_RE.search(sin_cuando(raw)),
-                                  MOTIVO_RE.search(an.original) if an.original else None,
-                                  MOTIVO_RE.search(sin_cuando(an.original)) if an.original else None) if x), None)
+                                  MOTIVO_RE.search(orig) if orig else None,
+                                  MOTIVO_RE.search(sin_cuando(orig)) if orig else None) if x), None)
             if not m:
                 return None
             raw = m.group(1)
@@ -2575,6 +2605,13 @@ class Agent:
     def _con(self, recurso: str) -> str:
         return f" con {recurso}" if self._multi() else ""
 
+    @staticmethod
+    def _de_a(c: dict) -> str:
+        """«4:00 pm a 6:00 pm» (o sólo la hora de inicio si no se sabe el fin)."""
+        if not c.get("hora_fin") or not c.get("inicio_utc") or BookingService.duracion(c) == c.get("duracion_min"):
+            return fmt_hhmm(c["hora"])                   # dura lo típico: basta la hora de inicio
+        return f"{fmt_hhmm(c['hora'])} a {fmt_hhmm(c['hora_fin'])}"
+
     def _day_label(self, d: date) -> str:
         today = self.clock.now().date()
         return "hoy" if d == today else "mañana" if d == today + timedelta(days=1) else f"el {fmt_date(d)}"
@@ -2592,7 +2629,7 @@ class Agent:
         tareas = [t for t in self.tasks.listar() if t["vence"] and d0.isoformat() <= t["vence"] <= d1.isoformat()]
         por_dia: dict[str, list[str]] = {}
         for c in citas:
-            por_dia.setdefault(c["fecha"], []).append(f"• {fmt_hhmm(c['hora'])} — {R.etiqueta_cita(c['servicio'], c.get('notas'))}")
+            por_dia.setdefault(c["fecha"], []).append(f"• {self._de_a(c)} — {R.etiqueta_cita(c['servicio'], c.get('notas'))}")
         for t in tareas:
             por_dia.setdefault(t["vence"], []).append(f"• Tarea #{t['id']}: {t['titulo']}")
         n_dias = (d1 - d0).days + 1
@@ -2646,7 +2683,7 @@ class Agent:
             if st is not None:
                 st["ipend"] = {"flow": "agendar", "text": "agendar " + an.text}
             return Reply(f"Sí, {franja} lo tienes libre. ¿Quieres agendar algo?")
-        ocup = "; ".join(f"{fmt_hhmm(c['hora'])} — {R.etiqueta_cita(c['servicio'], c.get('notas'))}" for c in citas)
+        ocup = "; ".join(f"{self._de_a(c)} — {R.etiqueta_cita(c['servicio'], c.get('notas'))}" for c in citas)
         return Reply(f"{Franja} tienes {len(citas)} cita{'s' if len(citas) > 1 else ''}: {ocup}. "
                      f"Fuera de eso estás libre.")
 

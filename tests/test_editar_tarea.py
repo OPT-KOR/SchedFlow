@@ -69,7 +69,7 @@ def test_title_with_the_word_tareas_is_kept():
 def test_service_said_as_motive_is_not_a_motive():
     app = mk_generic()
     r = talk(app, "agenda una cita para mañana por favor.", "Sería una reunión...", "a las diez de la mañana",
-             "ana@gmail.com", "Haziel", sid=OWNER)
+             "una hora", "ana@gmail.com", "Haziel", sid=OWNER)
     assert "Voy a agendar Reunión el" in r.text, r.text
 
 
